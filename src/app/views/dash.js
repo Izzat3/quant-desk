@@ -373,9 +373,10 @@ function doImport(obj) {
   const msg = $('#syncmsg');
   try {
     if (!obj || obj.app !== 'quant-desk') throw new Error('bad');
-    if (obj.pid !== S.pid) { msg.textContent = t('This file belongs to {name}. Sign in as {name} to import it.', { name: obj.profile?.name || obj.pid }); return; }
+    // the admin may bring in anyone's file (moving data to a new copy); everyone else only their own
+    if (obj.pid !== S.pid && !isAdmin()) { msg.textContent = t('This file belongs to {name}. Sign in as {name} to import it.', { name: obj.profile?.name || obj.pid }); return; }
     const r = importData(obj, validateEvent);
-    msg.textContent = r.added ? t('Imported {n} new answers and study time. Already-imported items were skipped.', { n: r.added }) : t('Nothing new in this file: it was already imported.');
+    msg.textContent = r.added ? t('Imported {n} new answers and study time. Already-imported items were skipped.', { n: r.added }) : r.docs ? t('Imported study time and lesson places. Already-imported items were skipped.') : t('Nothing new in this file: it was already imported.');
     toast(t('Import finished.'));
   } catch (e) { msg.textContent = t('That file is not a Quant Desk progress file.'); }
 }

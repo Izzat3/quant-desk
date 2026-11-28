@@ -209,7 +209,8 @@ export function importData(obj, validateEvent) {
     const lessonPos = { ...(cur.lessonPos || {}) };
     for (const [k, v] of Object.entries(st.lessonPos || {})) { const c = lessonPos[k]; if (!c || (v?.at || 0) > (c.at || 0)) lessonPos[k] = v; }
     const newer = (st.at || 0) > (cur.at || 0);
-    put('state', pid, { ...cur, ...(newer ? { last: st.last } : {}), mocks, lessonPos, at: Math.max(st.at || 0, cur.at || 0) }, 600);
+    const guideSeen = cur.guideSeen || st.guideSeen;
+    put('state', pid, { ...cur, ...(newer ? { last: st.last } : {}), ...(guideSeen ? { guideSeen } : {}), mocks, lessonPos, at: Math.max(st.at || 0, cur.at || 0) }, 600);
   }
   for (const [id, c] of Object.entries(obj.docs.coach || {})) {
     if (!c || c.pid !== pid) continue;
