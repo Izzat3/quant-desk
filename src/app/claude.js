@@ -1,4 +1,5 @@
-import { getLang } from './i18n.js';
+import { getLang, t } from './i18n.js';
+import { copyText, toast } from './util.js';
 
 // Claude runs on the viewer's own claude.ai account through the `sample` capability.
 let sample = null;
@@ -9,6 +10,32 @@ export function initClaude() {
   claude.use('sample').then((s) => { sample = s; state = s ? 'ready' : 'none'; waiters.forEach((f) => f()); }).catch(() => { state = 'none'; waiters.forEach((f) => f()); });
 }
 export const claudeState = () => state;
+
+// Without the hub's built-in Claude: on the own-address copy (a normal website) one button copies the prompt and opens
+// the person's own Claude chat in a new tab with it filled in; elsewhere (offline copy) it only copies.
+const CHAT = 'https://claude.ai/new';
+export const opensChat = () => globalThis.QD_MODE === 'web';
+export const copyLabel = () => (opensChat() ? t('Ask in my Claude') : t('Copy prompt'));
+function copyNow(text) {
+  // synchronous, so it still counts as part of the click and the page keeps focus before the new tab opens
+  try {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+export function toClaude(prompt) {
+  if (!opensChat()) {
+    copyText(prompt).then((ok) => toast(ok ? t('Prompt copied. Paste it into a Claude chat.') : t('Copy did not work here. Select the text by hand.')));
+    return;
+  }
+  const copied = copyNow(prompt);
+  if (!copied) navigator.clipboard?.writeText(prompt).catch(() => {});
+  const q = encodeURIComponent(prompt);
+  const w = window.open(q.length <= 6000 ? `${CHAT}?q=${q}` : CHAT, '_blank');
+  if (w) { try { w.opener = null; } catch (e) { /* fine */ } }
+  toast(w ? t('Your Claude opened in a new tab. If the message box is empty, paste (Ctrl+V, or press and hold on a phone) and send.')
+    : t('Copied. Open claude.ai, paste it into a new chat and send.'), 7000);
+}
 export const onClaude = (fn) => { waiters.add(fn); return () => waiters.delete(fn); };
 export const LANG_NAME = { en: 'English', uz: 'Uzbek (Latin script)', ru: 'Russian' };
 export const langLine = () => `Answer in ${LANG_NAME[getLang()]}. Keep GMAT math terms in English in brackets the first time you use them, for example "maxraj (denominator)". Write math in LaTeX between $...$.`;

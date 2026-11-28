@@ -5,7 +5,7 @@ import { esc, icon, $, $$, ls, mmss, uid, LETTERS, pct, msShort, copyText, toast
 import { md, mdi, plain, snip } from '../md.js';
 import { go, render } from '../main.js';
 import { TARGET_MS, RUSH_MS } from '../metrics.js';
-import { claudeState, ask, errorText, langLine } from '../claude.js';
+import { claudeState, ask, errorText, langLine, toClaude, copyLabel, opensChat } from '../claude.js';
 import { onTick } from '../track.js';
 import { writeFeedback, runMilestone } from '../feedback.js';
 
@@ -141,8 +141,8 @@ function explainBox(q, chosen, inline) {
   const available = st === 'ready';
   return `<div class="claude" id="xbox" style="${inline ? 'margin-top:18px' : ''}">
     <div class="hd">${icon('chat')}${t('Explain my mistake')}<span class="whoami">${available ? t('Your own Claude') : t('Claude')}</span></div>
-    <div class="body" id="xbody"><p class="muted">${available ? t('Claude compares your answer with the right one and names the exact misstep.') : t('Claude is not connected in this copy. Copy the prompt and paste it into a Claude chat.')}</p></div>
-    <div class="foot btns">${available ? `<button class="btn sm pri" data-act="explain">${icon('spark')}${t('Explain my mistake')}</button>` : ''}<button class="btn sm" data-act="copy-explain">${icon('copy')}${t('Copy prompt')}</button></div>
+    <div class="body" id="xbody"><p class="muted">${available ? t('Claude compares your answer with the right one and names the exact misstep.') : (opensChat() ? t('Opens your own Claude in a new tab with this question and your answer ready.') : t('Claude is not connected in this copy. Copy the prompt and paste it into a Claude chat.'))}</p></div>
+    <div class="foot btns">${available ? `<button class="btn sm pri" data-act="explain">${icon('spark')}${t('Explain my mistake')}</button>` : ''}<button class="btn sm${available ? '' : ' pri'}" data-act="copy-explain">${icon(opensChat() ? 'ext' : 'copy')}${copyLabel()}</button></div>
   </div>`;
 }
 
@@ -211,7 +211,7 @@ function mountRunner(root, r, inLesson) {
     else if (act === 'next') next();
     else if (act === 'quit') { if (a.dataset.sure) { finish(r); render(); } else { a.dataset.sure = '1'; a.innerHTML = `${icon('x')}${t('Press again to stop and see results')}`; } }
     else if (act === 'explain') runExplain(q, r.res[r.idx].c, a);
-    else if (act === 'copy-explain') copyText(explainPrompt(q, r.res[r.idx].c)).then((ok) => toast(ok ? t('Prompt copied. Paste it into a Claude chat.') : t('Copy did not work here. Select the text by hand.')));
+    else if (act === 'copy-explain') toClaude(explainPrompt(q, r.res[r.idx].c));
   });
   return () => { clearInterval(iv); document.removeEventListener('keydown', onKey); };
 }
@@ -256,7 +256,7 @@ function resultsView(r, inLesson) {
   const fbDoc = S.coach[`${S.pid}_fb_run-${r.id}`];
   const fbBox = ans.length >= 5 && r.kind !== 'ai' ? `<div class="card fbbox"><span class="fbic">${icon('spark')}</span><div class="fbt"><span class="label">${t('Claude feedback')}</span><b>${t('What this set says about you')}</b><small>${t('Claude reads every answer here plus your whole study record, then names the pattern behind the misses and what to do next.')}</small>
       <div class="md fbout"${fbDoc ? '' : ' hidden'}>${fbDoc ? md(fbDoc.text) : ''}</div>
-      ${fbDoc ? '' : `<div class="btns"><button type="button" class="btn pri" data-act="fbrun">${icon('spark')}${claudeState() === 'ready' ? t('Get feedback') : t('Copy prompt for Claude')}</button></div>`}</div></div>` : '';
+      ${fbDoc ? '' : `<div class="btns"><button type="button" class="btn pri" data-act="fbrun">${icon('spark')}${claudeState() === 'ready' ? t('Get feedback') : opensChat() ? t('Ask in my Claude') : t('Copy prompt for Claude')}</button></div>`}</div></div>` : '';
   const back = r.lid ? `#l-${r.lid}` : r.back;
   const partAttr = r.lid ? ` data-part="${r.part || 'learn'}"` : '';
   const html = `<div class="${inLesson ? '' : 'page narrow'}">

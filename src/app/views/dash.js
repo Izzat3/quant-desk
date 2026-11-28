@@ -6,7 +6,8 @@ import { md } from '../md.js';
 import { people, me, avatar, personColor, render, app, isAdmin } from '../main.js';
 import { changeUsername, usernameOf, mailPasswordLink } from '../webhost.js';
 import { unameError } from './admin.js';
-import { feedbackSectionHtml, mountFeedbackSection } from '../feedback.js';
+import { feedbackSectionHtml, mountFeedbackSection, pasteBack } from '../feedback.js';
+import { toClaude, copyLabel, opensChat } from '../claude.js';
 import { saveExport } from '../exportzip.js';
 import { personMetrics, ranks, eventsOf, weakestTopics, reviewQueue, studyByWeek } from '../metrics.js';
 import { hbars, lines, legend, mountTips } from '../charts.js';
@@ -282,9 +283,9 @@ export function meView() {
         <h3 style="display:flex;gap:8px;align-items:center">${icon('chat')}${t('Weekly coach report')}</h3><div class="sub">${t('Claude reads your last 4 weeks and gives 3 things to repeat, what to study next and 1 habit to fix. Run it every Sunday and after each mock.')}</div>
         <div class="md" id="coachout">${latest ? md(latest[1].text) : `<p class="muted">${t('No report yet.')}</p>`}</div>
         ${latest ? `<p class="note" style="margin-top:8px">${t('Written {d}', { d: fmtDateTime(latest[1].at) })}</p>` : ''}
-        <div class="btns" style="margin-top:12px">${cs === 'ready' ? `<button class="btn pri sm" data-act="coach">${icon('spark')}${latest && latest[0].endsWith(wk) ? t('Write it again') : t('Write this week’s report')}</button>` : ''}<button class="btn sm" data-act="copy-coach">${icon('copy')}${t('Copy prompt')}</button>
+        <div class="btns" style="margin-top:12px">${cs === 'ready' ? `<button class="btn pri sm" data-act="coach">${icon('spark')}${latest && latest[0].endsWith(wk) ? t('Write it again') : t('Write this week’s report')}</button>` : ''}<button class="btn sm${cs === 'ready' ? '' : ' pri'}" data-act="copy-coach">${icon(opensChat() ? 'ext' : 'copy')}${copyLabel()}</button>
         ${latest ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="share" ${latest[1].shared ? 'checked' : ''}>${t('Share with the group')}</label>` : ''}</div>
-        ${cs !== 'ready' ? `<p class="note" style="margin-top:8px">${t('Claude answers in the online hub. Here you can copy the prompt into a Claude chat.')}</p>` : ''}
+        ${cs !== 'ready' ? `<div class="md" id="coachpaste" hidden></div><p class="note" style="margin-top:8px">${opensChat() ? t('Opens your own Claude chat in a new tab with your last 4 weeks ready. Paste the answer back here to keep it and share it with the group.') : t('Claude answers in the online hub. Here you can copy the prompt into a Claude chat.')}</p>` : ''}
       </section>
       <section class="card panel"><h3>${t('Official Practice Exams')}</h3><div class="sub">${t('Log the Quant score of each mock. It is the only true score check, so the trend shows on the dashboard.')}</div>
         <div class="list" style="padding:0">${(st.mocks || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map((x) => `<div class="row"><span>${esc(x.date)} · <b>Q${x.quant}</b>${x.total ? ` · ${t('total')} ${x.total}` : ''}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</span><button class="btn ghost sm" data-delmock="${esc(x.id)}" aria-label="${t('Delete')}">${icon('trash')}</button></div>`).join('') || `<div class="note">${t('No mocks logged yet. Practice Exam 1 is the baseline: take it cold and timed.')}</div>`}</div>
@@ -336,7 +337,9 @@ export function meView() {
             render();
           } catch (err) { out.innerHTML = `<p>${esc(errorText(err, t))}</p>`; a.disabled = false; }
         } else if (act === 'copy-coach') {
-          copyText(coachPrompt(m4, p)).then((ok) => toast(ok ? t('Prompt copied. Paste it into a Claude chat.') : t('Copy did not work here. Select the text by hand.')));
+          toClaude(coachPrompt(m4, p));
+          const box = $('#coachpaste');
+          if (opensChat() && box) pasteBack(box, (text) => { const id = `${S.pid}_${wk}`; put('coach', id, { pid: S.pid, week: wk, text, at: Date.now(), shared: S.coach[id]?.shared ?? false, lang: getLang() }, 300); render(); });
         } else if (act === 'export') doExport();
         else if (act === 'copy-export') copyText(JSON.stringify(exportFor(S.pid))).then((ok) => toast(ok ? t('Progress copied as text.') : t('Copy did not work here. Select the text by hand.')));
         else if (act === 'dl-me' || act === 'dl-all') {

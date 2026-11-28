@@ -6,7 +6,7 @@ import { C, lessonNum, unitOf } from './course.js';
 import { t, L, getLang, fmtDate, fmtDateTime } from './i18n.js';
 import { esc, icon, pct, hours, LETTERS, toast, copyText, dayKey } from './util.js';
 import { md, snip } from './md.js';
-import { ask, claudeState, errorText, langLine } from './claude.js';
+import { ask, claudeState, errorText, langLine, toClaude, opensChat } from './claude.js';
 import { personMetrics, eventsOf, reviewQueue, cardsDue, studyByWeek, streakDays, timeOf, ctxKind } from './metrics.js';
 import { courseProgress, masteryLevel, LEVELS, unitSetBest, qState } from './progress.js';
 
@@ -169,20 +169,37 @@ If the data is too thin for a claim, say what is missing instead of guessing. No
 }
 
 // ---------- running Claude and saving
+function saveFb(pid, ms, text) {
+  const id = ms ? `${pid}_fb_${ms.key}` : `${pid}_deep_${dayKey()}`;
+  const doc = { pid, kind: ms ? 'fb' : 'deep', key: ms ? ms.key : 'deep', title: ms ? ms.title : t('Full activity analysis'), text, at: Date.now(), lang: getLang(), shared: false, by: S.pid };
+  put('coach', id, doc, 300);
+  return doc;
+}
+// the answer came from the person's own Claude chat: a box to paste it back, so it stays on the page and in the group
+export function pasteBack(out, onSave) {
+  out.hidden = false;
+  out.innerHTML = `<div class="pasteback"><p class="small">${t('When Claude has answered, copy its answer and paste it here to keep it on your page.')}</p>
+    <textarea class="input" rows="5" aria-label="${t('Claude’s answer')}" placeholder="${t('Paste Claude’s answer here')}"></textarea>
+    <div class="btns"><button type="button" class="btn sm pri">${t('Save the answer')}</button></div></div>`;
+  const ta = out.querySelector('textarea');
+  out.querySelector('button').addEventListener('click', () => {
+    const v = ta.value.trim();
+    if (v.length < 40) { toast(t('Paste Claude’s whole answer first.')); ta.focus(); return; }
+    onSave(v.slice(0, 20000)); toast(t('Saved.'));
+  });
+}
 export async function writeFeedback(pid, ms, out, btn) {
   const prompt = ms ? milestonePrompt(pid, ms) : deepPrompt(pid);
   if (claudeState() !== 'ready') {
-    const ok = await copyText(prompt);
-    toast(ok ? t('Prompt copied. Paste it into a Claude chat.') : t('Copy did not work here. Select the text by hand.'));
+    toClaude(prompt);
+    if (opensChat() && out) pasteBack(out, (text) => { saveFb(pid, ms, text); out.innerHTML = md(text); btn?.remove(); });
     return null;
   }
   if (btn) btn.disabled = true;
   out.hidden = false; out.innerHTML = `<p class="thinking">${t('Claude is reading your activity…')}</p>`;
   try {
     const text = await ask(prompt, { onText: ({ text: tx }) => { out.textContent = tx; }, tier: ms ? 'default' : 'complex' });
-    const id = ms ? `${pid}_fb_${ms.key}` : `${pid}_deep_${dayKey()}`;
-    const doc = { pid, kind: ms ? 'fb' : 'deep', key: ms ? ms.key : 'deep', title: ms ? ms.title : t('Full activity analysis'), text, at: Date.now(), lang: getLang(), shared: false, by: S.pid };
-    put('coach', id, doc, 300);
+    const doc = saveFb(pid, ms, text);
     out.innerHTML = md(text);
     return doc;
   } catch (e) { out.innerHTML = `<p>${esc(errorText(e, t))}</p>`; return null; } finally { if (btn) btn.disabled = false; }
@@ -204,7 +221,7 @@ export function feedbackCardHtml() {
     const ms = pend[0];
     return `<section class="card fbcard" id="fbcard"><span class="fbic">${icon('spark')}</span><div class="fbt"><span class="label">${t('Claude feedback')}</span><b>${esc(ms.title)}</b><small>${t('Claude reads everything you did and tells you what to fix next.')}${pend.length > 1 ? ' ' + t('{n} more milestones are waiting in My analysis.', { n: pend.length - 1 }) : ''}</small>
       <div class="md fbout" id="fbout" hidden></div></div>
-      <div class="btns"><button type="button" class="btn pri" data-fb="${esc(ms.key)}">${icon('spark')}${ready ? t('Get feedback') : t('Copy prompt for Claude')}</button><button type="button" class="btn ghost" data-fbskip="${esc(ms.key)}">${t('Not now')}</button></div></section>`;
+      <div class="btns"><button type="button" class="btn pri" data-fb="${esc(ms.key)}">${icon('spark')}${ready ? t('Get feedback') : opensChat() ? t('Ask in my Claude') : t('Copy prompt for Claude')}</button><button type="button" class="btn ghost" data-fbskip="${esc(ms.key)}">${t('Not now')}</button></div></section>`;
   }
   const last = fbDocs(S.pid)[0];
   if (last && Date.now() - last[1].at < 36 * 36e5) {
@@ -231,9 +248,9 @@ export function feedbackSectionHtml(pid = S.pid) {
   const docs = fbDocs(pid);
   const ready = claudeState() === 'ready';
   return `<section class="card panel fbsec" id="fb"><div class="chd"><div><h3>${icon('spark')}${t('Claude feedback')}</h3><div class="sub">${t('After each unit, unit timed set, practice set, Official Practice Exam or lesson that keeps going wrong, Claude reads your whole record and writes what to fix. The full analysis looks at everything at once.')}</div></div></div>
-    <div class="fbdeep"><button type="button" class="btn pri" data-deep="${esc(pid)}">${icon('spark')}${ready ? t('Analyse all my activity') : t('Copy the full analysis prompt')}</button><span class="muted small">${t('Takes about a minute. It uses your own Claude account.')}</span></div>
+    <div class="fbdeep"><button type="button" class="btn pri" data-deep="${esc(pid)}">${icon('spark')}${ready ? t('Analyse all my activity') : opensChat() ? t('Analyse all my activity in my Claude') : t('Copy the full analysis prompt')}</button><span class="muted small">${t('Takes about a minute. It uses your own Claude account.')}</span></div>
     <div class="md fbout" id="deepout" hidden></div>
-    ${pend.length ? `<h4>${t('Waiting for feedback')}</h4><div class="fblist">${pend.map((ms) => `<div class="fbrow"><div class="fbt"><b>${esc(ms.title)}</b><small>${fmtDate(ms.ts)}</small><div class="md fbout" hidden></div></div><div class="btns"><button type="button" class="btn sm" data-fb="${esc(ms.key)}">${ready ? t('Get feedback') : t('Copy prompt')}</button><button type="button" class="btn ghost sm" data-fbskip="${esc(ms.key)}">${t('Skip')}</button></div></div>`).join('')}</div>` : ''}
+    ${pend.length ? `<h4>${t('Waiting for feedback')}</h4><div class="fblist">${pend.map((ms) => `<div class="fbrow"><div class="fbt"><b>${esc(ms.title)}</b><small>${fmtDate(ms.ts)}</small><div class="md fbout" hidden></div></div><div class="btns"><button type="button" class="btn sm" data-fb="${esc(ms.key)}">${ready ? t('Get feedback') : opensChat() ? t('Ask in my Claude') : t('Copy prompt')}</button><button type="button" class="btn ghost sm" data-fbskip="${esc(ms.key)}">${t('Skip')}</button></div></div>`).join('')}</div>` : ''}
     <h4>${t('Earlier feedback')}</h4>
     ${docs.length ? `<div class="fblist">${docs.map(([id, c], i) => `<details class="fbrow"${i === 0 ? ' open' : ''}><summary><span class="fbt"><b>${esc(c.title || t('Claude feedback'))}</b><small>${fmtDateTime(c.at)}${c.by && c.by !== c.pid ? ' · ' + t('requested by {name}', { name: name(c.by) }) : ''}</small></span>${icon('chevD')}</summary><div class="md">${md(c.text)}</div></details>`).join('')}</div>` : `<p class="muted">${t('No feedback yet. It appears here after your first milestone.')}</p>`}
   </section>`;

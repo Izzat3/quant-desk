@@ -7,7 +7,7 @@ import { md, mdi, plain } from '../md.js';
 import { app, go } from '../main.js';
 import { onTick } from '../track.js';
 import { startRun, getRun, runnerView } from './runner.js';
-import { claudeState, ask, errorText, langLine } from '../claude.js';
+import { claudeState, ask, errorText, langLine, toClaude, copyLabel, opensChat } from '../claude.js';
 import { PARTS, courseProgress, qState, solved, bookGroups, readShare } from '../progress.js';
 import { sidebarHtml, mountSidebar, refreshSidebar, studyClass, PART_LABEL, PART_SHORT, partCount, STEP_SHORT, STEP_TITLE, pageOf, stepsFor, stepperHtml } from './sidebar.js';
 
@@ -211,11 +211,11 @@ export function lesson(lid) {
   const extCard = (x) => `<a class="extc${x.big ? ' big' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><span class="ex-src">${esc(x.src)}</span><b>${esc(x.t)}</b><small>${esc(x.note)}</small><span class="ex-go">${t('Open')}${icon('ext')}</span></a>`;
   const chatHtml = () => (chat.length ? chat.map((m) => `<div class="msg ${m.who}"><div class="w">${m.who === 'you' ? t('You') : 'Claude'}</div>${m.who === 'you' ? esc(m.text) : md(m.text)}</div>`).join('') : `<p class="muted">${t('Stuck on an idea? Ask in your own words, in any of the three languages.')}</p>`);
   const askBox = `<div class="claude" id="askbox">
-        <div class="hd">${icon('chat')}${t('Ask Claude')}<span class="whoami">${cs === 'ready' ? t('Knows this lesson') : t('Copy mode')}</span></div>
+        <div class="hd">${icon('chat')}${t('Ask Claude')}<span class="whoami">${cs === 'ready' ? t('Knows this lesson') : opensChat() ? t('Your own Claude') : t('Copy mode')}</span></div>
         <div class="body" id="chatlog">${chatHtml()}</div>
         <form id="askform"><label class="hide" for="askq">${t('Your question')}</label><textarea class="input" id="askq" placeholder="${t('For example: why do we add 1 to each exponent?')}"></textarea>
-          <div class="btns">${cs === 'ready' ? `<button class="btn sm pri">${t('Ask')}</button>` : ''}<button type="button" class="btn sm" data-act="copy-ask">${icon('copy')}${t('Copy prompt')}</button></div></form>
-        <div class="foot">${cs === 'ready' ? t('Runs on your own Claude account') : t('Claude answers in the online hub. Here you can copy the prompt into a Claude chat.')}</div>
+          <div class="btns">${cs === 'ready' ? `<button class="btn sm pri">${t('Ask')}</button>` : ''}<button type="button" class="btn sm${cs === 'ready' ? '' : ' pri'}" data-act="copy-ask">${icon(opensChat() ? 'ext' : 'copy')}${copyLabel()}</button></div></form>
+        <div class="foot">${cs === 'ready' ? t('Runs on your own Claude account') : opensChat() ? t('Opens your own Claude chat in a new tab, with this lesson and your question ready.') : t('Claude answers in the online hub. Here you can copy the prompt into a Claude chat.')}</div>
       </div>`;
   const readMin = (ms) => Math.round((ms || 0) / 60000);
   const vids = Ls.videos || [];
@@ -580,7 +580,7 @@ export function lesson(lid) {
           a.outerHTML = `<form class="vchip add" id="udform"><label class="hide" for="udurl">${t('Udemy lecture link')}</label><input class="input" id="udurl" type="url" required placeholder="https://www.udemy.com/course/…/learn/lecture/…"><button class="btn sm pri">${t('Save')}</button></form>`;
           const f = $('#udform', root); $('#udurl', root)?.focus();
           f?.addEventListener('submit', (ev) => { ev.preventDefault(); const v = $('#udurl', root).value.trim(); if (!/^https:\/\/([a-z0-9-]+\.)*udemy\.com\//i.test(v)) { toast(t('Paste a link that starts with https://www.udemy.com/')); return; } setUdemyLink(lid, v); toast(t('Saved. Everyone in the group now sees this lecture.')); set2('watchp', watchHtml()); });
-        } else if (act === 'copy-ask') { const q = $('#askq').value.trim() || '(type your question here)'; copyText(lessonPrompt(Ls, chat, q)).then((ok) => toast(ok ? t('Prompt copied. Paste it into a Claude chat.') : t('Copy did not work here. Select the text by hand.'))); }
+        } else if (act === 'copy-ask') { const q = $('#askq').value.trim() || '(type your question here)'; toClaude(lessonPrompt(Ls, chat, q)); }
       };
       const set2 = (id, h) => { const el = document.getElementById(id); if (el) el.innerHTML = h; };
       const host = $('#main', root) || root;

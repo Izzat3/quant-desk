@@ -29,10 +29,10 @@ function webLogin() {
       <button type="button" class="btn ghost sm" data-act="web-out" style="margin-top:16px">${t('Sign out')}</button>`);
   }
   return box(`<h1>${t('Welcome back')}</h1>
-    <p class="lead">${t('Sign in with your username and the password the admin gave you.')}</p>
+    <p class="lead">${t('Sign in with your username or email and your password.')}</p>
     <form id="login-form" autocomplete="on">
-      <div class="field"><label for="em">${t('Username')}</label><input class="input" id="em" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-        <div class="hint">${t('Your name in small letters, for example sardor. Your email works too.')}</div></div>
+      <div class="field"><label for="em">${t('Username or email')}</label><input class="input" id="em" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <div class="hint">${t('For example sardor, or your full email.')}</div></div>
       <div class="field"><label for="pw">${t('Password')}</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
       <div class="err" id="login-err" role="alert" hidden></div>
       <button class="btn pri" style="width:100%">${t('Sign in')}</button>
@@ -52,7 +52,7 @@ function mountWebLogin(root) {
   root.querySelector('[data-act="web-out"]')?.addEventListener('click', () => webSignOut());
   root.querySelector('[data-act="web-reset"]')?.addEventListener('click', async () => {
     const em = $('#em', root)?.value.trim();
-    if (!em) { err(t('Type your username first, then press “Forgot your password?” again.')); $('#em', root)?.focus(); return; }
+    if (!em) { err(t('Type your username or email first, then press “Forgot your password?” again.')); $('#em', root)?.focus(); return; }
     const r = await webResetPassword(em);
     const er = $('#login-err', root); if (er) { er.hidden = false; er.classList.toggle('ok', r.ok); er.textContent = r.ok ? t('A link to set a new password is on its way to your email. Check the inbox and spam.') : r.why === 'user' ? t('There is no one with that username. Check the spelling, or type your email.') : t('That did not work. Check the username and the connection.'); }
   });
