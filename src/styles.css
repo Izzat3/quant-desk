@@ -1262,3 +1262,16 @@ details.fbrow .md{margin-top:10px;max-width:78ch}
 .pweye:hover{color:var(--ink)}
 .pweye:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .pweye .i{width:20px;height:20px}
+/* own-address copy: your account (password, email) in Profile settings */
+.datasec .setrow .label{font-weight:600;font-size:14px}
+.acct{display:grid;gap:10px;margin:6px 0 16px;max-width:560px}
+.acctbox{border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.acctbox summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;list-style:none}
+.acctbox summary::-webkit-details-marker{display:none}
+.acctbox[open] summary{border-bottom:1px solid var(--line-2)}
+.acctform{padding:14px}
+.acctform .field{margin-bottom:12px}
+.acctform p{margin-top:10px}
+.okmsg{color:var(--good)}
+.badmsg{color:var(--bad)}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent-ink);text-decoration:underline;cursor:pointer;font:inherit}

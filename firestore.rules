@@ -26,10 +26,16 @@ service cloud.firestore {
       return request.resource.data.get('email', null) == resource.data.get('email', null)
         && request.resource.data.get('role', 'member') == resource.data.get('role', 'member');
     }
+    // a person who asked to change their email (emailNext, set while signed in with the old one) moves the profile to it
+    function finishesEmailChange() {
+      return signedIn() && resource != null && resource.data.get('emailNext', null) == email()
+        && request.resource.data.get('email', null) == email()
+        && request.resource.data.get('role', 'member') == resource.data.get('role', 'member');
+    }
     match /profiles/{id} {
       allow read: if signedIn();
       allow create: if admin() || claims();
-      allow update: if admin() || claims() || (owns(id) && keepsLink());
+      allow update: if admin() || claims() || (owns(id) && keepsLink()) || finishesEmailChange();
       allow delete: if admin();
     }
     // a person keeps, or changes to, a free username for their own profile; the admin may set anyone's

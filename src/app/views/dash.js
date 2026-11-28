@@ -4,7 +4,9 @@ import { t, L, getLang, fmtDate, fmtDateTime } from '../i18n.js';
 import { esc, icon, $, $$, pct, hours, msShort, dayKey, dayFromKey, weekKey, uid, copyText, toast, LETTERS } from '../util.js';
 import { md } from '../md.js';
 import { people, me, avatar, personColor, render, app, isAdmin } from '../main.js';
-import { changeUsername, usernameOf, mailPasswordLink } from '../webhost.js';
+import { changeUsername, usernameOf, mailPasswordLink, changePassword, changeEmail, authEmail } from '../webhost.js';
+// password box with an eye button (own-address copy settings)
+const pwBox = (id, ac) => `<div class="pwwrap"><input class="input" id="${id}" type="password" autocomplete="${ac}" required><button type="button" class="pweye" data-eye-for="${id}" aria-label="${t('Show password')}" aria-pressed="false">${icon('eye')}</button></div>`;
 import { unameError } from './admin.js';
 import { feedbackSectionHtml, mountFeedbackSection, pasteBack } from '../feedback.js';
 import { toClaude, copyLabel, opensChat } from '../claude.js';
@@ -300,7 +302,26 @@ export function meView() {
     <section class="card panel datasec" id="data"><h3>${icon('download')}${t('Profile settings and your data')}</h3>
       <div class="sub">${t('Download everything you did here in one file: your progress (it imports back into Quant Desk), every answer and study minute as spreadsheets, all Claude feedback, a summary to continue with any tutor or AI, and the whole course as text. Do it any time you want a copy.')}</div>
       ${S.web ? `<form class="setrow" id="unameform"><label for="myuname">${t('Username')}</label><input class="input" id="myuname" value="${esc(usernameOf(p))}" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required style="width:auto;min-width:160px"><button class="btn sm">${t('Save')}</button><span class="small muted">${t('What you type to sign in.')}</span></form>
-      <div class="setrow"><span class="label" style="font-weight:600;font-size:14px">${t('Password')}</span><button type="button" class="btn sm" data-act="pw-mail">${icon('key')}${t('Email me a link to change it')}</button><span class="small muted" id="pwmsg" role="status"></span></div>` : ''}
+      <div class="setrow"><span class="label">${t('Email')}</span><span>${esc(authEmail() || p.email || '')}</span>${p.emailNext ? `<span class="small muted">${t('Waiting for you to open the link sent to {e}.', { e: esc(p.emailNext) })}</span>` : ''}</div>
+      <div class="acct">
+        <details class="acctbox"><summary>${icon('key')}${t('Change my password')}</summary>
+          <form id="pwchform" class="acctform">
+            <div class="field"><label for="curpw">${t('Current password')}</label>${pwBox('curpw', 'current-password')}</div>
+            <div class="field"><label for="newpw">${t('New password, 6 or more characters')}</label>${pwBox('newpw', 'new-password')}</div>
+            <div class="field"><label for="newpw2">${t('New password again')}</label>${pwBox('newpw2', 'new-password')}</div>
+            <div class="btns"><button class="btn sm pri">${t('Save the new password')}</button></div>
+            <p class="small" id="pwchmsg" role="status"></p>
+            <p class="small muted">${t('Forgot the current one?')} <button type="button" class="linkbtn" data-act="pw-mail">${t('Email me a link instead')}</button> <span id="pwmsg" role="status"></span></p>
+          </form></details>
+        <details class="acctbox"><summary>${icon('mail')}${t('Change my email')}</summary>
+          <form id="emailform" class="acctform">
+            <div class="field"><label for="newem">${t('New email')}</label><input class="input" id="newem" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
+            <div class="field"><label for="empw">${t('Your current password')}</label>${pwBox('empw', 'current-password')}</div>
+            <div class="btns"><button class="btn sm pri">${t('Send the confirmation link')}</button></div>
+            <p class="small" id="emmsg" role="status"></p>
+            <p class="small muted">${t('Firebase sends a link to the new email. The change happens when you open it; then sign in again with your username. Your progress stays.')}</p>
+          </form></details>
+      </div>` : ''}
       <div class="setrow"><label for="goalh">${t('Weekly study goal')}</label><select class="input" id="goalh">${[4, 5, 6, 7, 8, 10, 12, 15].map((h) => `<option value="${h}"${+(st.goalH || 7) === h ? ' selected' : ''}>${t('{h} hours', { h })}</option>`).join('')}</select></div>
       <div class="btns">
         <button class="btn pri" data-act="dl-me">${icon('download')}${t('Download everything')}</button>
@@ -352,6 +373,25 @@ export function meView() {
         else if (act === 'paste-import') { try { doImport(JSON.parse($('#pastebox').value)); } catch (err) { $('#syncmsg').textContent = t('That text is not a Quant Desk progress file.'); } }
       });
       mountFeedbackSection($('#fb'));
+      root.querySelectorAll('[data-eye-for]').forEach((b) => {
+        b.addEventListener('mousedown', (e) => e.preventDefault());
+        b.addEventListener('click', () => { const f = document.getElementById(b.dataset.eyeFor); const show = f.type === 'password'; f.type = show ? 'text' : 'password'; b.innerHTML = icon(show ? 'eyeOff' : 'eye'); b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? t('Hide password') : t('Show password')); });
+      });
+      const say = (id, msg, ok) => { const el = $(id); if (el) { el.textContent = msg; el.classList.toggle('okmsg', !!ok); el.classList.toggle('badmsg', !ok); } };
+      const why = (w) => ({ pw: t('The current password is not right.'), short: t('The new password needs 6 or more characters.'), wait: t('Too many tries. Wait a few minutes, then try again.'), net: t('No connection. Check the internet and try again.'), email: t('That does not look like an email address.'), same: t('That is already your email.'), used: t('That email already belongs to another account.'), again: t('Sign out, sign in again, then try once more.') }[w] || t('That did not work. Try again in a minute.'));
+      $('#pwchform')?.addEventListener('submit', async (e) => {
+        e.preventDefault(); const f = e.target;
+        const a = $('#newpw').value, b2 = $('#newpw2').value;
+        if (a !== b2) { say('#pwchmsg', t('The two new passwords are different.')); return; }
+        const btn = f.querySelector('.btns button'); btn.disabled = true;
+        const r = await changePassword($('#curpw').value, a); btn.disabled = false;
+        if (r.ok) { f.reset(); say('#pwchmsg', t('Password changed. Use the new one next time you sign in.'), true); } else say('#pwchmsg', why(r.why));
+      });
+      $('#emailform')?.addEventListener('submit', async (e) => {
+        e.preventDefault(); const f = e.target; const btn = f.querySelector('.btns button'); btn.disabled = true;
+        const r = await changeEmail($('#newem').value, $('#empw').value); btn.disabled = false;
+        if (r.ok) { f.reset(); say('#emmsg', t('Sent. Open the link in {e} to finish. Until then everything works as before.', { e: r.email }), true); } else say('#emmsg', why(r.why));
+      });
       $('#unameform')?.addEventListener('submit', async (e) => {
         e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
         const r = await changeUsername(S.pid, $('#myuname').value); btn.disabled = false;
