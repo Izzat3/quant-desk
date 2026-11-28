@@ -14,23 +14,25 @@ import { sidebarHtml, mountSidebar, studyClass, continueLabel, continueGo, start
 
 /* ---------- login ---------- */
 let pickPid = null;
-// own-address copy: each person signs in with their own email; on the first sign-in they pick their profile
+// own-address copy: each person signs in with a short username (or their email) and their password; an email the admin
+// has not linked yet picks its profile once
 function webLogin() {
   const box = (inner) => `<div class="login" data-static><div class="card panel">${inner}</div></div>`;
   if (S.webMissing) return box(`<h1>${t('Welcome')}</h1><div class="notice">${icon('alert')}<div>${t('This copy is not connected to its database yet, so nobody can sign in. The admin adds the Firebase settings in config.js.')}</div></div>`);
   if (S.needClaim) {
     const free = freeProfiles();
     return box(`<h1>${t('Which one are you?')}</h1>
-      <p class="lead">${t('You are signed in as {e}. Pick your profile once; next time it opens by itself.', { e: esc(authEmail()) })}</p>
+      <p class="lead">${t('You are signed in as {e}, which is not linked to a profile yet. Pick yours once; next time it opens by itself.', { e: esc(authEmail()) })}</p>
       ${free.length ? `<div class="who-pick claim">${free.map((p) => `<button type="button" data-claim="${esc(p.id)}">${avatar(p, 40)}${esc(p.name)}</button>`).join('')}</div>`
         : `<div class="notice">${icon('alert')}<div>${t('Every profile is already linked to another email. Ask the admin to check the emails in the admin panel.')}</div></div>`}
       <div class="err" id="login-err" role="alert" hidden style="margin-top:12px"></div>
       <button type="button" class="btn ghost sm" data-act="web-out" style="margin-top:16px">${t('Sign out')}</button>`);
   }
   return box(`<h1>${t('Welcome back')}</h1>
-    <p class="lead">${t('Sign in with your email and the password the admin gave you.')}</p>
+    <p class="lead">${t('Sign in with your username and the password the admin gave you.')}</p>
     <form id="login-form" autocomplete="on">
-      <div class="field"><label for="em">${t('Email')}</label><input class="input" id="em" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="em">${t('Username')}</label><input class="input" id="em" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <div class="hint">${t('Your name in small letters, for example sardor. Your email works too.')}</div></div>
       <div class="field"><label for="pw">${t('Password')}</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
       <div class="err" id="login-err" role="alert" hidden></div>
       <button class="btn pri" style="width:100%">${t('Sign in')}</button>
@@ -50,9 +52,9 @@ function mountWebLogin(root) {
   root.querySelector('[data-act="web-out"]')?.addEventListener('click', () => webSignOut());
   root.querySelector('[data-act="web-reset"]')?.addEventListener('click', async () => {
     const em = $('#em', root)?.value.trim();
-    if (!em) { err(t('Type your email first, then press “Forgot your password?” again.')); $('#em', root)?.focus(); return; }
+    if (!em) { err(t('Type your username first, then press “Forgot your password?” again.')); $('#em', root)?.focus(); return; }
     const r = await webResetPassword(em);
-    const er = $('#login-err', root); if (er) { er.hidden = false; er.classList.toggle('ok', r.ok); er.textContent = r.ok ? t('If that email has an account, a link to set a new password is on its way. Check the inbox and spam.') : t('That did not work. Check the email and the connection.'); }
+    const er = $('#login-err', root); if (er) { er.hidden = false; er.classList.toggle('ok', r.ok); er.textContent = r.ok ? t('A link to set a new password is on its way to your email. Check the inbox and spam.') : r.why === 'user' ? t('There is no one with that username. Check the spelling, or type your email.') : t('That did not work. Check the username and the connection.'); }
   });
   const f = $('#login-form', root);
   if (!f) return;
@@ -63,7 +65,7 @@ function mountWebLogin(root) {
     const r = await webSignIn($('#em', root).value, $('#pw', root).value);
     if (btn) btn.disabled = false;
     if (r.ok) { if (r.pid) finishSignIn(r.pid); else render(); return; }
-    err(r.why === 'wait' ? t('Too many tries. Wait a few minutes, then try again.') : r.why === 'net' ? t('No connection. Check the internet and try again.') : r.why === 'email' ? t('That does not look like an email address.') : r.why === 'setup' ? t('This copy is not connected to its database yet.') : t('That email and password do not match. Try again, or press “Forgot your password?”.'));
+    err(r.why === 'wait' ? t('Too many tries. Wait a few minutes, then try again.') : r.why === 'net' ? t('No connection. Check the internet and try again.') : r.why === 'email' ? t('That does not look like an email address.') : r.why === 'user' ? t('There is no one with that username. Check the spelling, or type your email.') : r.why === 'setup' ? t('This copy is not connected to its database yet.') : t('That username and password do not match. Try again, or press “Forgot your password?”.'));
     $('#pw', root)?.select();
   });
 }

@@ -2,17 +2,25 @@
 // Firebase Firestore database. Firestore's web API is the one the hub's db already speaks (collection, doc, set,
 // delete, onSnapshot), so store.initHub runs on it unchanged.
 // Sign-in is Firebase Authentication with each person's own email and password (accounts made by the admin in the
-// Firebase console, sign-ups turned off). Emails are never in the site's files: on first sign-in a person picks their
-// profile, and the profile keeps their email (readable only by signed-in members). firestore.rules guards writes.
-import { S, initHub } from './store.js';
+// Firebase console, sign-ups turned off). People type a short username: logins/<username> = { email, pid } turns it
+// into the email (one document at a time, never listed). The username starts as the profile id (izzat, sardor, ...);
+// the admin (admin panel) or the person (My analysis > Profile settings) can change it. Emails are never in the site's
+// files: the admin types each person's email once in the admin panel. firestore.rules guards writes.
+import { S, initHub, put } from './store.js';
 
 let auth = null, fdb = null;
 const people = () => globalThis.QD_PEOPLE || [];
 const norm = (e) => String(e || '').trim().toLowerCase();
 export const isWeb = () => globalThis.QD_MODE === 'web';
 export const authEmail = () => auth?.currentUser?.email || '';
+export const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm(e));
+// usernames: 2 to 24 small letters, digits, dots, dashes or underscores, starting with a letter or digit
+const UNAME = /^[a-z0-9][a-z0-9._-]{1,23}$/;
+export const validUsername = (u) => UNAME.test(norm(u));
+export const usernameOf = (p) => (p && (p.username || p.id)) || '';
 
 const pidOfEmail = (email) => Object.values(S.profiles).find((p) => p && p.email && norm(p.email) === norm(email))?.id || null;
+const baseDoc = (p) => ({ id: p.id, name: p.name, color: p.color, role: p.role, order: p.order, created: Date.now() });
 
 export async function initWeb() {
   S.web = true; S.mode = 'web'; S.loaded = true; S.status = 'local';
@@ -27,23 +35,78 @@ export async function initWeb() {
 async function afterAuth(email) {
   if (S.mode !== 'hub') { await initHub(fdb); S.mode = 'hub'; }
   const pid = pidOfEmail(email);
-  if (pid) { S.pid = pid; S.needClaim = false; return pid; }
-  S.needClaim = true; return null;
+  if (!pid) { S.needClaim = true; return null; }
+  S.pid = pid; S.needClaim = false;
+  saveLogin(pid, email).catch(() => { /* next sign-in tries again */ });
+  seedPeople(pid);
+  return pid;
+}
+// the admin's visit puts every built-in person in the database, so the admin panel can link their emails
+function seedPeople(pid) {
+  if (S.profiles[pid]?.role === 'admin') for (const p of people()) if (!S.profiles[p.id]) put('profiles', p.id, baseDoc(p), 300);
 }
 
-// resolves { ok, pid } once Firebase accepts the email and password; pid is null until the person picks their profile
-export async function webSignIn(email, pw) {
+// username -> email; an email typed in full is used as it is
+async function emailOf(login) {
+  const v = norm(login);
+  if (v.includes('@')) return v;
+  if (!UNAME.test(v)) return null;
+  const snap = await fdb.collection('logins').doc(v).get();
+  return snap.exists ? norm(snap.data()?.email) || null : null;
+}
+async function saveLogin(pid, email) {
+  const u = usernameOf({ ...S.profiles[pid], id: pid }); if (!UNAME.test(u)) return;
+  const ref = fdb.collection('logins').doc(u);
+  const cur = await ref.get();
+  if (cur.exists && (cur.data()?.pid !== pid || norm(cur.data()?.email) === norm(email))) return;
+  await ref.set({ email: norm(email), pid });
+}
+// someone else already uses this username (or has it as their starting username)
+const usedBy = (u, pid) => allPeople().find((q) => q.id !== pid && usernameOf(q) === u)?.id || null;
+
+// change a person's username (the admin for anyone, a person for themselves); the rules refuse a name someone has
+export async function changeUsername(pid, raw) {
+  const u = norm(raw);
+  if (!UNAME.test(u)) return { ok: false, why: 'format' };
+  const p = allPeople().find((x) => x.id === pid); if (!p) return { ok: false, why: 'gone' };
+  const old = usernameOf(p);
+  if (u === old) return { ok: true, same: true };
+  if (usedBy(u, pid)) return { ok: false, why: 'taken' };
+  const ref = fdb.collection('logins').doc(u);
+  try {
+    const cur = await ref.get();
+    if (cur.exists && cur.data()?.pid !== pid) return { ok: false, why: 'taken' };
+    if (p.email) await ref.set({ email: norm(p.email), pid });
+  } catch (e) { return { ok: false, why: e?.code === 'permission-denied' ? 'taken' : 'net' }; }
+  put('profiles', pid, { ...(S.profiles[pid] || { ...baseDoc(p) }), username: u }, 50);
+  if (p.email) {
+    const oldRef = fdb.collection('logins').doc(old);
+    oldRef.get().then((s) => (s.exists && s.data()?.pid === pid ? oldRef.delete() : null)).catch(() => { /* left behind: it still points to this person */ });
+  }
+  return { ok: true };
+}
+// a person changes their own password: Firebase emails them a link
+export async function mailPasswordLink() {
+  if (!auth?.currentUser) return { ok: false };
+  try { await auth.sendPasswordResetEmail(auth.currentUser.email); return { ok: true }; } catch (e) { return { ok: false }; }
+}
+
+// resolves { ok, pid } once Firebase accepts the username (or email) and password; pid is null if the email is not
+// linked to a profile yet (then the person picks one)
+export async function webSignIn(login, pw) {
   if (!auth) return { ok: false, why: 'setup' };
-  try { await auth.signInWithEmailAndPassword(norm(email), pw); } catch (e) {
+  let email;
+  try { email = await emailOf(login); } catch (e) { return { ok: false, why: 'net' }; }
+  if (!email) return { ok: false, why: 'user' };
+  try { await auth.signInWithEmailAndPassword(email, pw); } catch (e) {
     const c = e && e.code;
     return { ok: false, why: c === 'auth/too-many-requests' ? 'wait' : c === 'auth/network-request-failed' ? 'net' : c === 'auth/invalid-email' ? 'email' : 'nope' };
   }
   return { ok: true, pid: await afterAuth(auth.currentUser.email) };
 }
 
-// first sign-in: link this email to a profile that nobody has linked yet. The write goes straight to Firestore and is
-// awaited, so a profile the rules refuse (the admin's, or one just taken) is never opened.
-// the built-in people plus any the admin added on the site, minus removed ones and ones already linked to an email
+// an email nobody linked yet: link it to a free profile. The write goes straight to Firestore and is awaited, so a
+// profile the rules refuse (the admin's, or one just taken) is never opened.
 const allPeople = () => {
   const out = new Map(people().map((p) => [p.id, { ...p, ...(S.profiles[p.id] || {}) }]));
   for (const [id, p] of Object.entries(S.profiles)) if (p && !out.has(id)) out.set(id, { ...p, id });
@@ -54,17 +117,43 @@ export async function claimProfile(pid) {
   const base = allPeople().find((x) => x.id === pid); if (!base || !fdb) return { ok: false, why: 'gone' };
   const cur = S.profiles[pid];
   if (cur?.email && norm(cur.email) !== norm(authEmail())) return { ok: false, why: 'taken' };
-  const doc = { ...(cur || { id: base.id, name: base.name, color: base.color, role: base.role, order: base.order, created: Date.now() }), email: norm(authEmail()) };
+  const doc = { ...(cur || baseDoc(base)), email: norm(authEmail()) };
   try { await fdb.collection('profiles').doc(pid).set(doc); } catch (e) {
     return { ok: false, why: e?.code === 'permission-denied' ? (base.role === 'admin' ? 'admin' : 'taken') : 'net' };
   }
   S.profiles[pid] = doc; S.pid = pid; S.needClaim = false;
+  saveLogin(pid, doc.email).catch(() => {});
+  seedPeople(pid);
   return { ok: true };
 }
 
-export async function webResetPassword(email) {
+// admin panel: link a person's sign-in email to their profile (and username), or take it off
+export async function linkEmail(pid, email) {
+  const e = norm(email);
+  if (!validEmail(e)) return { ok: false, why: 'email' };
+  const other = pidOfEmail(e); if (other && other !== pid) return { ok: false, why: 'used', other };
+  const base = allPeople().find((x) => x.id === pid); if (!base) return { ok: false, why: 'gone' };
+  const u = usernameOf(base);
+  try {
+    const ref = fdb.collection('logins').doc(u);
+    const cur = await ref.get();
+    if (cur.exists && cur.data()?.pid !== pid) return { ok: false, why: 'utaken', u };
+    await ref.set({ email: e, pid });
+  } catch (err) { return { ok: false, why: 'net' }; }
+  put('profiles', pid, { ...(S.profiles[pid] || baseDoc(base)), email: e }, 50);
+  return { ok: true };
+}
+export async function unlinkEmail(pid) {
+  const p = S.profiles[pid]; if (p) put('profiles', pid, { ...p, email: null }, 50);
+  try { await fdb.collection('logins').doc(usernameOf({ ...p, id: pid })).delete(); } catch (e) { /* the profile no longer points to it anyway */ }
+}
+
+export async function webResetPassword(login) {
   if (!auth) return { ok: false, why: 'setup' };
-  try { await auth.sendPasswordResetEmail(norm(email)); return { ok: true }; } catch (e) { return { ok: false, why: e?.code === 'auth/invalid-email' ? 'email' : 'net' }; }
+  let email;
+  try { email = await emailOf(login); } catch (e) { return { ok: false, why: 'net' }; }
+  if (!email) return { ok: false, why: 'user' };
+  try { await auth.sendPasswordResetEmail(email); return { ok: true }; } catch (e) { return { ok: false, why: e?.code === 'auth/invalid-email' ? 'email' : 'net' }; }
 }
 
 export async function webSignOut() {

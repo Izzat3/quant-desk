@@ -4,8 +4,10 @@ import { esc, icon, $, $$, uid, toast, hours } from '../util.js';
 import { hashPw } from '../sha256.js';
 import { people, me, avatar, isAdmin, render, go } from '../main.js';
 import { personMetrics } from '../metrics.js';
+import { linkEmail, unlinkEmail, changeUsername, usernameOf } from '../webhost.js';
 
 let open = null; // {pid, kind}
+export const unameError = (why) => (why === 'format' ? t('Use 2 to 24 small letters or digits. Dots, dashes and underscores are fine too.') : why === 'taken' ? t('Someone already has that username. Try another.') : t('That did not work. Check the connection and try again.'));
 let newColor = 4;
 export function admin() {
   if (!isAdmin()) { go('home'); return { html: '' }; }
@@ -16,13 +18,15 @@ export function admin() {
     const isOpen = open && open.pid === p.id;
     const linked = p.linked ? t('linked to a Claude account') : t('not linked yet');
     return `<div class="prow">${avatar(p, 40)}
-      <div style="min-width:0"><b>${esc(p.name)}</b> ${p.role === 'admin' ? `<span class="chip acc">${t('Admin')}</span>` : ''}<div class="small muted">${t('{h} h focused · {n} answers', { h: hours(m.focusedMs).toFixed(1), n: m.answers })}${S.web ? ' · ' + (p.email ? esc(p.email) : t('not linked yet')) : S.mode === 'hub' ? ' · ' + linked : ''}</div>
+      <div style="min-width:0"><b>${esc(p.name)}</b> ${p.role === 'admin' ? `<span class="chip acc">${t('Admin')}</span>` : ''}<div class="small muted">${t('{h} h focused · {n} answers', { h: hours(m.focusedMs).toFixed(1), n: m.answers })}${S.web ? ' · ' + t('username {u}', { u: `<b>${esc(usernameOf(p))}</b>` }) + ' · ' + (p.email ? esc(p.email) : t('no email yet')) : S.mode === 'hub' ? ' · ' + linked : ''}</div>
+      ${S.web && !p.email && !isOpen ? `<form class="inline-form" data-emailform="${esc(p.id)}" style="grid-template-columns:1fr auto;margin-top:10px"><div class="field" style="margin:0"><label for="ne-${esc(p.id)}">${t('Sign-in email for {name}', { name: esc(p.name) })}</label><input class="input" id="ne-${esc(p.id)}" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${t('the email you used in Firebase')}"></div><button class="btn pri">${t('Link')}</button></form>` : ''}
       ${isOpen && open.kind === 'pw' ? `<form class="inline-form" data-pwform="${esc(p.id)}" style="grid-template-columns:1fr auto auto"><div class="field" style="margin:0"><label for="np-${esc(p.id)}">${t('New password')}</label><input class="input" id="np-${esc(p.id)}" type="text" inputmode="numeric" minlength="4" required autocomplete="off"></div><button class="btn pri">${t('Save')}</button><button type="button" class="btn ghost" data-cancel>${t('Cancel')}</button></form>` : ''}
+      ${isOpen && open.kind === 'uname' ? `<form class="inline-form" data-unameform="${esc(p.id)}" style="grid-template-columns:1fr auto auto"><div class="field" style="margin:0"><label for="nu-${esc(p.id)}">${t('New username for {name}', { name: esc(p.name) })}</label><input class="input" id="nu-${esc(p.id)}" value="${esc(usernameOf(p))}" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><button class="btn pri">${t('Save')}</button><button type="button" class="btn ghost" data-cancel>${t('Cancel')}</button></form>` : ''}
       ${isOpen && open.kind === 'reset' ? `<div class="confirm">${t('Delete all answers, study time and coach notes of {name}? This cannot be undone.', { name: esc(p.name) })}<button class="btn sm danger" data-doreset="${esc(p.id)}">${t('Delete progress')}</button><button class="btn sm ghost" data-cancel>${t('Cancel')}</button></div>` : ''}
       ${isOpen && open.kind === 'remove' ? `<div class="confirm">${t('Remove {name} from the group? Their progress stays stored and comes back if you add them again.', { name: esc(p.name) })}<button class="btn sm danger" data-doremove="${esc(p.id)}">${t('Remove')}</button><button class="btn sm ghost" data-cancel>${t('Cancel')}</button></div>` : ''}
-      ${isOpen && open.kind === 'unlink' ? `<div class="confirm" style="background:var(--warn-soft)">${S.web ? t('Unlink {name} from {e}? The next person who signs in without a profile can pick it.', { name: esc(p.name), e: esc(p.email || '') }) : t('Unlink {name} from their Claude account? Next sign-in links it again.', { name: esc(p.name) })}<button class="btn sm" data-dounlink="${esc(p.id)}">${t('Unlink')}</button><button class="btn sm ghost" data-cancel>${t('Cancel')}</button></div>` : ''}
+      ${isOpen && open.kind === 'unlink' ? `<div class="confirm" style="background:var(--warn-soft)">${S.web ? t('Unlink {name} from {e}? The username {u} stops working until you link an email again.', { name: esc(p.name), e: esc(p.email || ''), u: esc(p.id) }) : t('Unlink {name} from their Claude account? Next sign-in links it again.', { name: esc(p.name) })}<button class="btn sm" data-dounlink="${esc(p.id)}">${t('Unlink')}</button><button class="btn sm ghost" data-cancel>${t('Cancel')}</button></div>` : ''}
       </div>
-      <div class="acts">${S.web ? '' : `<button class="btn sm" data-open="pw" data-pid="${esc(p.id)}">${icon('key')}${t('Password')}</button>`}${(S.web ? p.email : S.mode === 'hub' && p.linked) ? `<button class="btn sm" data-open="unlink" data-pid="${esc(p.id)}">${t('Unlink')}</button>` : ''}<button class="btn sm" data-open="reset" data-pid="${esc(p.id)}">${t('Reset progress')}</button>${p.id !== S.pid ? `<button class="btn sm danger" data-open="remove" data-pid="${esc(p.id)}">${icon('trash')}</button>` : ''}</div>
+      <div class="acts">${S.web ? `<button class="btn sm" data-open="uname" data-pid="${esc(p.id)}">${t('Username')}</button>` : `<button class="btn sm" data-open="pw" data-pid="${esc(p.id)}">${icon('key')}${t('Password')}</button>`}${(S.web ? p.email : S.mode === 'hub' && p.linked) ? `<button class="btn sm" data-open="unlink" data-pid="${esc(p.id)}">${t('Unlink')}</button>` : ''}<button class="btn sm" data-open="reset" data-pid="${esc(p.id)}">${t('Reset progress')}</button>${p.id !== S.pid ? `<button class="btn sm danger" data-open="remove" data-pid="${esc(p.id)}">${icon('trash')}</button>` : ''}</div>
     </div>`;
   }).join('');
   const html = `<div class="page narrow">
@@ -38,7 +42,7 @@ export function admin() {
       </form></section>
     <section class="card pad"><h3 style="font-size:16px;margin-bottom:6px">${t('How access works')}</h3>
       <div class="md small" style="line-height:1.6">
-      ${S.web ? `<p>${t('Each person signs in with their own email and password. Add people and set or reset passwords in the Firebase console, under Authentication. On their first sign-in each person picks their profile; the email it is linked to shows here.')}</p>` : S.mode === 'hub' ? `<p>${t('The real lock is the claude.ai share menu. Invite each friend by email as an Editor: only owners and Editors can save progress to the shared hub. Viewers can look but nothing they do is saved.')}</p><p>${t('The password here is a profile lock among friends. After the first sign-in, a profile is linked to that person’s Claude account and opens without a password on their devices.')}</p>` : `<p>${t('This offline copy keeps everything in this laptop’s browser. People added here exist only on this laptop. Add them in the hub too.')}</p>`}
+      ${S.web ? `<p>${t('Each person signs in with their username and password. Make their account in the Firebase console, under Authentication, with their own email, then link that email to their profile here. Forgot a password? The sign-in page emails them a link to set a new one.')}</p>` : S.mode === 'hub' ? `<p>${t('The real lock is the claude.ai share menu. Invite each friend by email as an Editor: only owners and Editors can save progress to the shared hub. Viewers can look but nothing they do is saved.')}</p><p>${t('The password here is a profile lock among friends. After the first sign-in, a profile is linked to that person’s Claude account and opens without a password on their devices.')}</p>` : `<p>${t('This offline copy keeps everything in this laptop’s browser. People added here exist only on this laptop. Add them in the hub too.')}</p>`}
       </div></section>
   </div>`;
   return {
@@ -46,17 +50,29 @@ export function admin() {
     mount(root) {
       const main = root.querySelector('#main');
       main.addEventListener('click', (e) => {
-        const o = e.target.closest('[data-open]'); if (o) { open = { pid: o.dataset.pid, kind: o.dataset.open }; render(); setTimeout(() => $(`#np-${o.dataset.pid}`)?.focus(), 30); return; }
+        const o = e.target.closest('[data-open]'); if (o) { open = { pid: o.dataset.pid, kind: o.dataset.open }; render(); setTimeout(() => { const f = $(`#np-${o.dataset.pid}`) || $(`#nu-${o.dataset.pid}`); f?.focus(); f?.select?.(); }, 30); return; }
         if (e.target.closest('[data-cancel]')) { open = null; render(); return; }
         const c = e.target.closest('[data-color]'); if (c) { newColor = +c.dataset.color; $$('[data-color]', root).forEach((b) => b.classList.toggle('on', b === c)); return; }
         const r = e.target.closest('[data-doreset]'); if (r) { resetProgress(r.dataset.doreset); open = null; toast(t('Progress deleted.')); render(); return; }
         const rm = e.target.closest('[data-doremove]'); if (rm) { const p = S.profiles[rm.dataset.doremove]; put('profiles', rm.dataset.doremove, { ...p, removed: true }, 300); open = null; toast(t('Removed.')); render(); return; }
-        const ul = e.target.closest('[data-dounlink]'); if (ul) { const p = S.profiles[ul.dataset.dounlink]; put('profiles', ul.dataset.dounlink, S.web ? { ...p, email: null } : { ...p, linked: null }, 300); open = null; render(); }
+        const ul = e.target.closest('[data-dounlink]'); if (ul) { const p = S.profiles[ul.dataset.dounlink]; if (S.web) unlinkEmail(ul.dataset.dounlink); else put('profiles', ul.dataset.dounlink, { ...p, linked: null }, 300); open = null; render(); }
       });
-      main.addEventListener('submit', (e) => {
+      main.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = e.target;
-        if (f.dataset.pwform) {
+        if (f.dataset.unameform) {
+          const pid = f.dataset.unameform; const btn = f.querySelector('button'); btn.disabled = true;
+          const r = await changeUsername(pid, $(`#nu-${pid}`).value);
+          btn.disabled = false;
+          if (r.ok) { open = null; if (!r.same) toast(t('Saved. {name} now signs in as {u}.', { name: S.profiles[pid]?.name || pid, u: usernameOf(S.profiles[pid]) })); render(); return; }
+          toast(unameError(r.why));
+        } else if (f.dataset.emailform) {
+          const pid = f.dataset.emailform; const btn = f.querySelector('button'); btn.disabled = true;
+          const r = await linkEmail(pid, $(`#ne-${pid}`).value);
+          btn.disabled = false;
+          if (r.ok) { toast(t('Linked. {name} can now sign in with the username {u}.', { name: S.profiles[pid]?.name || pid, u: pid })); render(); return; }
+          toast(r.why === 'email' ? t('That does not look like an email address.') : r.why === 'utaken' ? t('The username {u} belongs to someone else. Change this person’s username first.', { u: r.u }) : r.why === 'used' ? t('That email is already linked to {name}.', { name: S.profiles[r.other]?.name || r.other }) : t('That did not work. Check the connection and try again.'));
+        } else if (f.dataset.pwform) {
           const pid = f.dataset.pwform; const pw = $(`#np-${pid}`).value.trim(); if (pw.length < 4) return;
           const salt = uid(12); const p = S.profiles[pid];
           put('profiles', pid, { ...p, salt, hash: hashPw(pw, salt) }, 300);
@@ -69,10 +85,13 @@ export function admin() {
           const lock = S.web ? {} : { salt, hash: hashPw(pw, salt) };
           if (revived) put('profiles', revived[0], { ...revived[1], removed: false, ...lock, color: newColor }, 300);
           else {
-            const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) + '-' + uid(4);
+            // own-address copy: the id is also the username, so keep it short (sardor, sardor2, ...)
+            const slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'friend';
+            let id = S.web ? slug : slug + '-' + uid(4);
+            for (let n = 2; S.web && S.profiles[id]; n++) id = slug + n;
             put('profiles', id, { name, color: newColor, role: 'member', ...lock, ...(S.web ? {} : { linked: null }), order: people().length, created: Date.now() }, 300);
           }
-          toast(S.web ? t('{name} added. Make their account in Firebase Authentication; on the first sign-in they pick this profile.', { name }) : t('{name} added.', { name })); render();
+          toast(S.web ? t('{name} added. Make their account in Firebase Authentication, then link that email here.', { name }) : t('{name} added.', { name })); render();
         }
       });
     },

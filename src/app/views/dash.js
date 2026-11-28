@@ -4,6 +4,8 @@ import { t, L, getLang, fmtDate, fmtDateTime } from '../i18n.js';
 import { esc, icon, $, $$, pct, hours, msShort, dayKey, dayFromKey, weekKey, uid, copyText, toast, LETTERS } from '../util.js';
 import { md } from '../md.js';
 import { people, me, avatar, personColor, render, app, isAdmin } from '../main.js';
+import { changeUsername, usernameOf, mailPasswordLink } from '../webhost.js';
+import { unameError } from './admin.js';
 import { feedbackSectionHtml, mountFeedbackSection } from '../feedback.js';
 import { saveExport } from '../exportzip.js';
 import { personMetrics, ranks, eventsOf, weakestTopics, reviewQueue, studyByWeek } from '../metrics.js';
@@ -296,6 +298,8 @@ export function meView() {
     </div>
     <section class="card panel datasec" id="data"><h3>${icon('download')}${t('Profile settings and your data')}</h3>
       <div class="sub">${t('Download everything you did here in one file: your progress (it imports back into Quant Desk), every answer and study minute as spreadsheets, all Claude feedback, a summary to continue with any tutor or AI, and the whole course as text. Do it any time you want a copy.')}</div>
+      ${S.web ? `<form class="setrow" id="unameform"><label for="myuname">${t('Username')}</label><input class="input" id="myuname" value="${esc(usernameOf(p))}" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required style="width:auto;min-width:160px"><button class="btn sm">${t('Save')}</button><span class="small muted">${t('What you type to sign in.')}</span></form>
+      <div class="setrow"><span class="label" style="font-weight:600;font-size:14px">${t('Password')}</span><button type="button" class="btn sm" data-act="pw-mail">${icon('key')}${t('Email me a link to change it')}</button><span class="small muted" id="pwmsg" role="status"></span></div>` : ''}
       <div class="setrow"><label for="goalh">${t('Weekly study goal')}</label><select class="input" id="goalh">${[4, 5, 6, 7, 8, 10, 12, 15].map((h) => `<option value="${h}"${+(st.goalH || 7) === h ? ' selected' : ''}>${t('{h} hours', { h })}</option>`).join('')}</select></div>
       <div class="btns">
         <button class="btn pri" data-act="dl-me">${icon('download')}${t('Download everything')}</button>
@@ -341,9 +345,15 @@ export function meView() {
           try { const r = await saveExport(pids, act === 'dl-all' ? 'everyone' : (p.name || S.pid)); msg.textContent = r.msg + (r.size ? ` (${(r.size / 1048576).toFixed(1)} MB)` : ''); } catch (err) { msg.textContent = t('Something went wrong while making the file. Try again.'); }
           a.disabled = false;
         }
+        else if (act === 'pw-mail') { a.disabled = true; const r = await mailPasswordLink(); a.disabled = false; $('#pwmsg').textContent = r.ok ? t('Sent. Open the email and choose a new password.') : t('That did not work. Check the connection and try again.'); }
         else if (act === 'paste-import') { try { doImport(JSON.parse($('#pastebox').value)); } catch (err) { $('#syncmsg').textContent = t('That text is not a Quant Desk progress file.'); } }
       });
       mountFeedbackSection($('#fb'));
+      $('#unameform')?.addEventListener('submit', async (e) => {
+        e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
+        const r = await changeUsername(S.pid, $('#myuname').value); btn.disabled = false;
+        if (r.ok) { if (!r.same) toast(t('Saved. Next time sign in as {u}.', { u: usernameOf(S.profiles[S.pid]) })); render(); } else toast(unameError(r.why));
+      });
       $('#goalh')?.addEventListener('change', (e) => { patchState({ goalH: +e.target.value }, 500); toast(t('Weekly goal saved.')); });
       if (app.param === 'data' || app.param === 'fb') setTimeout(() => document.getElementById(app.param)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
       $('#share')?.addEventListener('change', (e) => { const [id, c] = latest; put('coach', id, { ...c, shared: e.target.checked }, 300); toast(e.target.checked ? t('Shared with the group.') : t('Now private.')); });

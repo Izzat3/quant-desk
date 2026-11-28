@@ -1,7 +1,9 @@
 rules_version = '2';
 // Quant Desk: only the people with a Firebase account (made by the admin, sign-ups off) can read the group's data.
-// Each person signs in with their own email. On the first sign-in they pick their profile, which then keeps that email:
-// from then on they write only their own documents. The admin may write anyone's (feedback, resets, moving data in).
+// Each person's profile keeps their sign-in email (linked by the admin, or picked once on a first sign-in): they write
+// only their own documents. The admin may write anyone's (feedback, resets, moving data in).
+// logins/<username> turns a username into its email before sign-in: one document at a time, never a list.
+// Usernames start as the profile id and can be changed by the admin or by the person.
 // Before publishing: replace ADMIN_EMAIL below with the admin's own sign-in email, in lower case.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -29,6 +31,16 @@ service cloud.firestore {
       allow create: if admin() || claims();
       allow update: if admin() || claims() || (owns(id) && keepsLink());
       allow delete: if admin();
+    }
+    // a person keeps, or changes to, a free username for their own profile; the admin may set anyone's
+    match /logins/{name} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if name.matches('^[a-z0-9][a-z0-9._-]{1,23}$') && (admin()
+        || (owns(request.resource.data.pid) && request.resource.data.email == email()));
+      allow update: if admin()
+        || (owns(resource.data.pid) && request.resource.data.pid == resource.data.pid && request.resource.data.email == email());
+      allow delete: if admin() || owns(resource.data.pid);
     }
     match /state/{id} {
       allow read: if signedIn();
