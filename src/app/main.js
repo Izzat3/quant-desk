@@ -1,5 +1,5 @@
 import { S, initLocal, initHub, onChange, patchState, myState, put, flushAll } from './store.js';
-import { isWeb, initWeb, webSignIn, webSignOut } from './webhost.js';
+import { isWeb, initWeb, webSignOut } from './webhost.js';
 import { C, loadContent } from './course.js';
 import { t, getLang, setLang, L } from './i18n.js';
 import { $, $$, esc, icon, ls, initials, toast } from './util.js';
@@ -164,15 +164,13 @@ export function refreshShell() {
 
 /* ---------- auth ---------- */
 export function signIn(pid, pw) {
-  // own-address copy: Firebase checks the password, then the shared data loads
-  if (S.web) return webSignIn(pid, pw).then((r) => { if (r.ok) finishSignIn(pid); return r; });
   const p = S.profiles[pid];
   if (!p) return false;
   if (hashPw(pw, p.salt) !== p.hash) return false;
   finishSignIn(pid);
   return true;
 }
-function finishSignIn(pid) {
+export function finishSignIn(pid) {
   const p = S.profiles[pid] || {};
   S.pid = pid; ls.set('qd1:session', { pid, at: Date.now() });
   if (S.mode === 'hub' && S.uidClaude && !p.linked && !S.readOnly) put('profiles', pid, { ...p, linked: S.uidClaude }, 300);
@@ -231,7 +229,7 @@ async function boot() {
     if (app.view?.onData) app.view.onData(kind);
     const c = JSON.stringify(counts());
     if (c !== lastCounts) { lastCounts = c; refreshShell(); }
-    if (!S.pid && kind === 'data' && !$('#app .login .who-pick button')) render();
+    if (!S.pid && kind === 'data' && !$('#app .login .who-pick button') && !$('#app .login[data-static]')) render();
   });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

@@ -201,6 +201,9 @@ textarea.input{resize:vertical;min-height:84px;line-height:1.5}
 .who-pick button.on{border-color:var(--accent);background:var(--accent-soft)}
 .who-pick .av{width:40px;height:40px;font-size:13px}
 .err{color:var(--bad);font-size:13.5px;font-weight:500;margin:-6px 0 12px}
+.err.ok{color:var(--good)}
+.who-pick.claim{margin:18px 0 4px}
+.who-pick button:disabled{opacity:.55;cursor:default}
 @media (max-width:480px){.login .panel{padding:24px 20px}}
 
 /* home */

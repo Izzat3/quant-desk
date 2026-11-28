@@ -1,14 +1,46 @@
 rules_version = '2';
-// Quant Desk: only the people with a Firebase account (created by the admin; sign-ups off) can read the group's data.
-// Each person writes only their own documents; the admin (izzat) may write anyone's (feedback, resets, moving data in).
+// Quant Desk: only the people with a Firebase account (made by the admin, sign-ups off) can read the group's data.
+// Each person signs in with their own email. On the first sign-in they pick their profile, which then keeps that email:
+// from then on they write only their own documents. The admin may write anyone's (feedback, resets, moving data in).
+// Before publishing: replace ADMIN_EMAIL below with the admin's own sign-in email, in lower case.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && request.auth.token.email != null; }
-    function me() { return request.auth.token.email.split('@')[0]; }
-    function admin() { return me() == 'izzat'; }
-    match /profiles/{id} { allow read: if signedIn(); allow write: if signedIn() && (id == me() || admin()); }
-    match /state/{id}    { allow read: if signedIn(); allow write: if signedIn() && (id == me() || admin()); }
-    match /ev/{id}       { allow read: if signedIn(); allow write: if signedIn() && (id.matches(me() + '_.*') || admin()); }
-    match /coach/{id}    { allow read: if signedIn(); allow write: if signedIn() && (id.matches(me() + '_.*') || admin()); }
+    function email() { return request.auth.token.email.lower(); }
+    function admin() { return signedIn() && email() == 'ADMIN_EMAIL'; }
+    function profile(pid) { return get(/databases/$(database)/documents/profiles/$(pid)); }
+    function owns(pid) {
+      return signedIn() && exists(/databases/$(database)/documents/profiles/$(pid))
+        && profile(pid).data.get('email', null) == email();
+    }
+    // first sign-in: link a free member profile (no email yet) to your own email
+    function claims() {
+      return signedIn() && request.resource.data.get('email', null) == email()
+        && request.resource.data.get('role', 'member') != 'admin'
+        && (resource == null || resource.data.get('email', null) == null);
+    }
+    // your own profile: change your details, but not your email or your role
+    function keepsLink() {
+      return request.resource.data.get('email', null) == resource.data.get('email', null)
+        && request.resource.data.get('role', 'member') == resource.data.get('role', 'member');
+    }
+    match /profiles/{id} {
+      allow read: if signedIn();
+      allow create: if admin() || claims();
+      allow update: if admin() || claims() || (owns(id) && keepsLink());
+      allow delete: if admin();
+    }
+    match /state/{id} {
+      allow read: if signedIn();
+      allow write: if admin() || owns(id);
+    }
+    match /ev/{id} {
+      allow read: if signedIn();
+      allow write: if admin() || owns(id.split('_')[0]);
+    }
+    match /coach/{id} {
+      allow read: if signedIn();
+      allow write: if admin() || owns(id.split('_')[0]);
+    }
   }
 }

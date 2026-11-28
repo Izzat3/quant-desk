@@ -1,9 +1,10 @@
 import { S, myState } from '../store.js';
 import { C, nextLesson } from '../course.js';
 import { t, L } from '../i18n.js';
-import { esc, icon, $, $$, hours, pct, dayKey, dayFromKey, mmss } from '../util.js';
+import { esc, icon, $, $$, hours, pct, dayKey, dayFromKey, mmss, toast } from '../util.js';
 import { md, mdi } from '../md.js';
-import { app, people, me, avatar, signIn, go } from '../main.js';
+import { app, people, me, avatar, signIn, finishSignIn, go, render } from '../main.js';
+import { webSignIn, webResetPassword, freeProfiles, claimProfile, authEmail, webSignOut } from '../webhost.js';
 import { personMetrics, reviewQueue, cardsDue, lessonStats, studyByDay, streakDays, lastActive, firstTries, periodStart } from '../metrics.js';
 import { lessonNum, unitOf, glyphHtml, videoUrl, videoSource } from '../course.js';
 import { PARTS, courseProgress, continueTarget, unitSetBest, masteryLevel, masteryShare, LEVELS } from '../progress.js';
@@ -13,7 +14,62 @@ import { sidebarHtml, mountSidebar, studyClass, continueLabel, continueGo, start
 
 /* ---------- login ---------- */
 let pickPid = null;
+// own-address copy: each person signs in with their own email; on the first sign-in they pick their profile
+function webLogin() {
+  const box = (inner) => `<div class="login" data-static><div class="card panel">${inner}</div></div>`;
+  if (S.webMissing) return box(`<h1>${t('Welcome')}</h1><div class="notice">${icon('alert')}<div>${t('This copy is not connected to its database yet, so nobody can sign in. The admin adds the Firebase settings in config.js.')}</div></div>`);
+  if (S.needClaim) {
+    const free = freeProfiles();
+    return box(`<h1>${t('Which one are you?')}</h1>
+      <p class="lead">${t('You are signed in as {e}. Pick your profile once; next time it opens by itself.', { e: esc(authEmail()) })}</p>
+      ${free.length ? `<div class="who-pick claim">${free.map((p) => `<button type="button" data-claim="${esc(p.id)}">${avatar(p, 40)}${esc(p.name)}</button>`).join('')}</div>`
+        : `<div class="notice">${icon('alert')}<div>${t('Every profile is already linked to another email. Ask the admin to check the emails in the admin panel.')}</div></div>`}
+      <div class="err" id="login-err" role="alert" hidden style="margin-top:12px"></div>
+      <button type="button" class="btn ghost sm" data-act="web-out" style="margin-top:16px">${t('Sign out')}</button>`);
+  }
+  return box(`<h1>${t('Welcome back')}</h1>
+    <p class="lead">${t('Sign in with your email and the password the admin gave you.')}</p>
+    <form id="login-form" autocomplete="on">
+      <div class="field"><label for="em">${t('Email')}</label><input class="input" id="em" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="pw">${t('Password')}</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
+      <div class="err" id="login-err" role="alert" hidden></div>
+      <button class="btn pri" style="width:100%">${t('Sign in')}</button>
+    </form>
+    <button type="button" class="btn ghost sm" data-act="web-reset" style="margin-top:12px">${t('Forgot your password?')}</button>
+    <div class="note" style="margin-top:14px"><p>${t('Progress saves to your shared Quant Desk, so the group dashboard stays current.')}</p></div>`);
+}
+function mountWebLogin(root) {
+  const err = (msg) => { const er = $('#login-err', root); if (er) { er.hidden = false; er.classList.remove('ok'); er.textContent = msg; } else toast(msg); };
+  root.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
+    root.querySelectorAll('[data-claim]').forEach((x) => { x.disabled = true; });
+    const r = await claimProfile(b.dataset.claim);
+    if (r.ok) { finishSignIn(b.dataset.claim); return; }
+    root.querySelectorAll('[data-claim]').forEach((x) => { x.disabled = false; });
+    err(r.why === 'admin' ? t('That profile is the admin’s. Pick your own name.') : r.why === 'taken' ? t('Someone already linked that profile. Pick your own name, or ask the admin.') : t('That did not work. Check the connection and try again.'));
+  }));
+  root.querySelector('[data-act="web-out"]')?.addEventListener('click', () => webSignOut());
+  root.querySelector('[data-act="web-reset"]')?.addEventListener('click', async () => {
+    const em = $('#em', root)?.value.trim();
+    if (!em) { err(t('Type your email first, then press “Forgot your password?” again.')); $('#em', root)?.focus(); return; }
+    const r = await webResetPassword(em);
+    const er = $('#login-err', root); if (er) { er.hidden = false; er.classList.toggle('ok', r.ok); er.textContent = r.ok ? t('If that email has an account, a link to set a new password is on its way. Check the inbox and spam.') : t('That did not work. Check the email and the connection.'); }
+  });
+  const f = $('#login-form', root);
+  if (!f) return;
+  ($('#em', root).value ? $('#pw', root) : $('#em', root)).focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#login-form button', root); if (btn) btn.disabled = true;
+    const r = await webSignIn($('#em', root).value, $('#pw', root).value);
+    if (btn) btn.disabled = false;
+    if (r.ok) { if (r.pid) finishSignIn(r.pid); else render(); return; }
+    err(r.why === 'wait' ? t('Too many tries. Wait a few minutes, then try again.') : r.why === 'net' ? t('No connection. Check the internet and try again.') : r.why === 'email' ? t('That does not look like an email address.') : r.why === 'setup' ? t('This copy is not connected to its database yet.') : t('That email and password do not match. Try again, or press “Forgot your password?”.'));
+    $('#pw', root)?.select();
+  });
+}
+
 export function login() {
+  if (S.web) return webLogin();
   const ps = people();
   if (!pickPid || !ps.some((p) => p.id === pickPid)) pickPid = ps[0]?.id || null;
   const hubNote = S.web ? t('Progress saves to your shared Quant Desk, so the group dashboard stays current.') : S.mode === 'hub'
@@ -34,6 +90,7 @@ export function login() {
   </div></div>`;
 }
 export function mountLogin(root) {
+  if (S.web) { mountWebLogin(root); return; }
   root.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
     pickPid = b.dataset.pick;
     root.querySelectorAll('[data-pick]').forEach((x) => { const on = x.dataset.pick === pickPid; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });

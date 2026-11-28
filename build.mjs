@@ -103,11 +103,12 @@ if (process.argv.includes('--zip')) {
   console.log('zip written');
 }
 // 6. own-address copy (GitHub Pages): same app, QD_MODE 'web', shared data in Firebase (src/app/webhost.js).
-// Sign-in emails are <id>@quant-desk.app: the admin creates those users in Firebase Authentication.
+// Each person signs in with their own email (users made by the admin in Firebase Authentication). No email is in these
+// files: on first sign-in a person picks their profile, and the profile doc keeps the email (readable only when signed in).
 {
   const WEB = R('dist/web');
   mkdirSync(`${WEB}/assets`, { recursive: true });
-  const people = seed.map((p) => ({ id: p.id, name: p.name, color: p.color, role: p.role, order: p.order, email: `${p.id}@quant-desk.app` }));
+  const people = seed.map((p) => ({ id: p.id, name: p.name, color: p.color, role: p.role, order: p.order }));
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2';
   writeFileSync(`${WEB}/assets/style.css`, plexCss() + css);
   writeFileSync(`${WEB}/assets/katex.min.js`, readFileSync(kdir + 'katex.min.js'));
