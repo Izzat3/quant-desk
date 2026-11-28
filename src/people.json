@@ -1,0 +1,23 @@
+[
+  {
+    "id": "izzat",
+    "name": "Izzat",
+    "color": 1,
+    "role": "admin",
+    "order": 0
+  },
+  {
+    "id": "sardor",
+    "name": "Sardor",
+    "color": 2,
+    "role": "member",
+    "order": 1
+  },
+  {
+    "id": "ulugbek",
+    "name": "Ulug‘bek",
+    "color": 3,
+    "role": "member",
+    "order": 2
+  }
+]

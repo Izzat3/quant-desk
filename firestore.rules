@@ -1,0 +1,14 @@
+rules_version = '2';
+// Quant Desk: only the people with a Firebase account (created by the admin; sign-ups off) can read the group's data.
+// Each person writes only their own documents; the admin (izzat) may write anyone's (feedback, resets, moving data in).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function me() { return request.auth.token.email.split('@')[0]; }
+    function admin() { return me() == 'izzat'; }
+    match /profiles/{id} { allow read: if signedIn(); allow write: if signedIn() && (id == me() || admin()); }
+    match /state/{id}    { allow read: if signedIn(); allow write: if signedIn() && (id == me() || admin()); }
+    match /ev/{id}       { allow read: if signedIn(); allow write: if signedIn() && (id.matches(me() + '_.*') || admin()); }
+    match /coach/{id}    { allow read: if signedIn(); allow write: if signedIn() && (id.matches(me() + '_.*') || admin()); }
+  }
+}
