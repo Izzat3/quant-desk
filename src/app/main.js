@@ -183,7 +183,7 @@ export function signOut() { if (S.web) { flushAll().finally(webSignOut); return;
 /* ---------- boot ---------- */
 async function loadContentData() {
   if (globalThis.QD_CONTENT) return globalThis.QD_CONTENT;
-  const r = await fetch('content.json');
+  const r = await fetch(globalThis.QD_V ? `content.json?v=${globalThis.QD_V}` : 'content.json');
   if (!r.ok) throw new Error('content ' + r.status);
   return r.json();
 }

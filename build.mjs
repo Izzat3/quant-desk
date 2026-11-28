@@ -2,6 +2,7 @@
 import { build as esbuild } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, readdirSync, cpSync } from 'fs';
 import { execSync } from 'child_process';
+import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { buildContent } from './src/content/index.js';
 
@@ -112,17 +113,21 @@ if (process.argv.includes('--zip')) {
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2';
   writeFileSync(`${WEB}/assets/style.css`, plexCss() + css);
   writeFileSync(`${WEB}/assets/katex.min.js`, readFileSync(kdir + 'katex.min.js'));
-  writeFileSync(`${WEB}/assets/app.js`, `window.QD_MODE='web';window.QD_PEOPLE=${JSON.stringify(people)};window.QD_BUILD=${JSON.stringify(content.version)};\n${appJs}`);
+  // every asset address carries a fingerprint of this build, so a browser holding an older copy (GitHub Pages lets it
+  // keep files 10 minutes) loads the new one as soon as the page itself is fresh
+  const webCfg = read('src/web-config.js');
+  const V = createHash('sha1').update(appJs).update(css).update(contentJson).update(webCfg).update(JSON.stringify(people)).digest('hex').slice(0, 10);
+  writeFileSync(`${WEB}/assets/app.js`, `window.QD_MODE='web';window.QD_PEOPLE=${JSON.stringify(people)};window.QD_BUILD=${JSON.stringify(content.version)};window.QD_V=${JSON.stringify(V)};\n${appJs}`);
   writeFileSync(`${WEB}/content.json`, contentJson);
-  writeFileSync(`${WEB}/config.js`, read('src/web-config.js'));
+  writeFileSync(`${WEB}/config.js`, webCfg);
   writeFileSync(`${WEB}/.nojekyll`, '');
   writeFileSync(`${WEB}/index.html`, `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${TITLE}</title><meta name="description" content="GMAT Focus Quant course and study desk for three friends"><meta name="theme-color" content="#efeeea">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=${V}">
 </head><body><div id="app"></div>${noscript}
 <script src="${FB}/firebase-app-compat.js"></script><script src="${FB}/firebase-auth-compat.js"></script><script src="${FB}/firebase-firestore-compat.js"></script>
-<script src="config.js"></script><script src="assets/katex.min.js"></script><script src="assets/app.js"></script>
+<script src="config.js?v=${V}"></script><script src="assets/katex.min.js"></script><script src="assets/app.js?v=${V}"></script>
 </body></html>`);
   console.log('web copy: dist/web');
 }
