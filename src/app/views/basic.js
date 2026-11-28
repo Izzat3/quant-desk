@@ -33,14 +33,27 @@ function webLogin() {
     <form id="login-form" autocomplete="on">
       <div class="field"><label for="em">${t('Username or email')}</label><input class="input" id="em" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         <div class="hint">${t('For example sardor, or your full email.')}</div></div>
-      <div class="field"><label for="pw">${t('Password')}</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="pw">${t('Password')}</label>${pwInput('')}</div>
       <div class="err" id="login-err" role="alert" hidden></div>
-      <button class="btn pri" style="width:100%">${t('Sign in')}</button>
+      <button type="submit" class="btn pri login-go" style="width:100%">${t('Sign in')}</button>
     </form>
     <button type="button" class="btn ghost sm" data-act="web-reset" style="margin-top:12px">${t('Forgot your password?')}</button>
     <div class="note" style="margin-top:14px"><p>${t('Progress saves to your shared Quant Desk, so the group dashboard stays current.')}</p></div>`);
 }
+// password box with an eye button that shows or hides what you typed
+const pwInput = (extra) => `<div class="pwwrap"><input class="input" id="pw" type="password"${extra} autocomplete="current-password" required><button type="button" class="pweye" data-pweye aria-label="${t('Show password')}" aria-pressed="false" title="${t('Show password')}">${icon('eye')}</button></div>`;
+function mountEye(root) {
+  const b = root.querySelector('[data-pweye]'); const pw = $('#pw', root); if (!b || !pw) return;
+  b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the password box
+  b.addEventListener('click', () => {
+    const show = pw.type === 'password'; pw.type = show ? 'text' : 'password';
+    const label = show ? t('Hide password') : t('Show password');
+    b.innerHTML = icon(show ? 'eyeOff' : 'eye'); b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', label); b.title = label;
+  });
+  pw.form?.addEventListener('submit', () => { if (pw.type === 'text') b.click(); });
+}
 function mountWebLogin(root) {
+  mountEye(root);
   const err = (msg) => { const er = $('#login-err', root); if (er) { er.hidden = false; er.classList.remove('ok'); er.textContent = msg; } else toast(msg); };
   root.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
     root.querySelectorAll('[data-claim]').forEach((x) => { x.disabled = true; });
@@ -61,7 +74,7 @@ function mountWebLogin(root) {
   ($('#em', root).value ? $('#pw', root) : $('#em', root)).focus();
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = $('#login-form button', root); if (btn) btn.disabled = true;
+    const btn = $('#login-form .login-go', root); if (btn) btn.disabled = true;
     const r = await webSignIn($('#em', root).value, $('#pw', root).value);
     if (btn) btn.disabled = false;
     if (r.ok) { if (r.pid) finishSignIn(r.pid); else render(); return; }
@@ -84,15 +97,16 @@ export function login() {
     ${S.hubMissing ? `<div class="notice" style="margin-bottom:16px">${icon('alert')}<div>${t('Shared saving is not available in this view, so progress saves in this browser only. Open the link while signed in to claude.ai to use the shared hub.')}</div></div>` : ''}
     ${ps.length ? `<div class="who-pick" role="radiogroup" aria-label="${t('Profile')}">${ps.map((p) => `<button type="button" role="radio" aria-checked="${p.id === pickPid}" data-pick="${esc(p.id)}" class="${p.id === pickPid ? 'on' : ''}">${avatar(p, 40)}${esc(p.name)}</button>`).join('')}</div>
     <form id="login-form" autocomplete="off">
-      <div class="field"><label for="pw">${t('Password')}</label><input class="input" id="pw" type="password"${S.web ? '' : ' inputmode="numeric"'} autocomplete="current-password" required></div>
+      <div class="field"><label for="pw">${t('Password')}</label>${pwInput(S.web ? '' : ' inputmode="numeric"')}</div>
       <div class="err" id="login-err" role="alert" hidden></div>
-      <button class="btn pri" style="width:100%">${t('Sign in')}</button>
+      <button type="submit" class="btn pri login-go" style="width:100%">${t('Sign in')}</button>
     </form>` : `<div class="empty"><b>${t('No profiles yet')}</b>${t('The admin adds profiles. If you are the admin, ask Claude in the project to set them up.')}</div>`}
     <div class="note" style="margin-top:18px"><p>${S.web ? t('Forgot your password? Ask the admin to set a new one.') : t('Only the admin can add people or reset passwords, in the admin panel.')}</p><p style="margin-top:6px">${hubNote}</p></div>
   </div></div>`;
 }
 export function mountLogin(root) {
   if (S.web) { mountWebLogin(root); return; }
+  mountEye(root);
   root.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
     pickPid = b.dataset.pick;
     root.querySelectorAll('[data-pick]').forEach((x) => { const on = x.dataset.pick === pickPid; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
@@ -103,7 +117,7 @@ export function mountLogin(root) {
     $('#pw').focus();
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const btn = $('#login-form button'); if (btn) btn.disabled = true;
+      const btn = $('#login-form .login-go'); if (btn) btn.disabled = true;
       const r = await signIn(pickPid, $('#pw').value.trim());
       if (btn) btn.disabled = false;
       if (r === true || r?.ok) return;

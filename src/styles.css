@@ -1255,3 +1255,10 @@ details.fbrow .md{margin-top:10px;max-width:78ch}
 /* own-address copy: paste the answer from your own Claude chat back into the page */
 .pasteback{border:1px dashed var(--line-2);border-radius:10px;padding:12px 14px;margin-top:10px;background:var(--surface)}
 .pasteback textarea{margin:8px 0 10px;min-height:110px;width:100%}
+/* password box: eye button to show or hide what you typed */
+.pwwrap{position:relative}
+.pwwrap .input{padding-right:48px}
+.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border-radius:8px;color:var(--ink-3);background:none;border:0;cursor:pointer}
+.pweye:hover{color:var(--ink)}
+.pweye:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pweye .i{width:20px;height:20px}
