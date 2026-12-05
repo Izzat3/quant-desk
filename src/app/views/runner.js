@@ -1,5 +1,5 @@
 import { S, addEvent, patchEvent, patchState, myState } from '../store.js';
-import { C, bookLabel, sourceShort, sourceTitle, lessonNum } from '../course.js';
+import { C, bookLabel, sourceShort, sourceTitle, lessonNum, answerSnap, BOOKS } from '../course.js';
 import { t, L } from '../i18n.js';
 import { esc, icon, $, $$, ls, mmss, uid, LETTERS, pct, msShort, copyText, toast } from '../util.js';
 import { md, mdi, plain, snip } from '../md.js';
@@ -42,7 +42,7 @@ function qTags(q) {
   if (q.book && q.page) tags.push(`<span class="chip">${t('page {p}', { p: q.page })}</span>`);
   if (q.book && q.code) tags.push(`<span class="chip" title="${t('The ID printed above the question in the book')}">ID ${esc(q.code)}</span>`);
   if (q.isAI) tags.push(`<span class="chip ai">${icon('spark')}${t('AI practice, not official')}</span>`);
-  else if (!q.book) tags.push(`<span class="chip course" title="${t('Written for this course. Official questions from your books come first.')}">${t('Course question, not official')}</span>`);
+  else if (!q.book) tags.push(`<span class="chip course" title="${BOOKS ? t('Written for this course. Official questions from your books come first.') : t('Written for this course in GMAT style.')}">${t('Course question, not official')}</span>`);
   if (q.tag && C.topics[q.tag]) tags.push(`<span class="chip">${esc(L(C.topics[q.tag]))}</span>`);
   if (q.d) tags.push(`<span class="diff ${q.d}">${q.d === 'e' ? t('Easy') : q.d === 'm' ? t('Medium') : t('Hard')}</span>`);
   if (q.shape && C.shapes[q.shape]) tags.push(`<span class="chip">${esc(L(C.shapes[q.shape]))}</span>`);
@@ -309,7 +309,7 @@ function mountRunner(root, r, inLesson) {
     if (r.sel == null || r.res[r.idx]) return;
     const ms = Math.min(Date.now() - r.qStart, 20 * 60000);
     const ok = r.sel === q.a;
-    const ev = addEvent({ q: q.id, c: r.sel, ok: ok ? 1 : 0, ms, s: srcOf(r, it), run: r.id, ...(q.isAI || q.book ? { tp: q.tag, d: q.d } : {}), ...(r.week ? { wk: r.week } : {}), ...(r.unit != null ? { ut: r.unit } : {}) });
+    const ev = addEvent({ q: q.id, c: r.sel, ok: ok ? 1 : 0, ms, s: srcOf(r, it), run: r.id, ...answerSnap(q), ...(q.isAI || q.book ? { tp: q.tag, d: q.d } : {}), ...(r.week ? { wk: r.week } : {}), ...(r.unit != null ? { ut: r.unit } : {}) });
     r.res[r.idx] = { c: r.sel, ok, ms, eid: ev?.i, ...(ok ? { ref: true } : {}) };
     r.sel = null;
     if (ok) planAfter(r, r.idx);
@@ -415,7 +415,7 @@ function repairSummary(r) {
     fix,
     html: `<div class="card pad repsum"><span class="label">${t('Mistake repair')}</span>
       <div class="list" style="padding:0;margin-top:8px">${ideas.map(row).join('')}</div>
-      ${fix.length ? `<div class="btns" style="margin-top:12px"><button class="btn pri" data-act="fixnow">${icon('repeat')}${r.feedback === 'end' ? t('Fix these ideas now') : t('Fix the rest now')}</button><span class="note">${t('New questions on each idea, official ones from your books first.')}</span></div>` : ''}
+      ${fix.length ? `<div class="btns" style="margin-top:12px"><button class="btn pri" data-act="fixnow">${icon('repeat')}${r.feedback === 'end' ? t('Fix these ideas now') : t('Fix the rest now')}</button><span class="note">${(BOOKS ? t('New questions on each idea, official ones from your books first.') : t('New questions on each idea.'))}</span></div>` : ''}
     </div>`,
   };
 }

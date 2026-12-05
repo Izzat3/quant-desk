@@ -1,6 +1,6 @@
 import { S, initLocal, initHub, onChange, patchState, myState, put, flushAll } from './store.js';
 import { isWeb, initWeb, webSignOut } from './webhost.js';
-import { C, loadContent } from './course.js';
+import { C, loadContent, BOOKS } from './course.js';
 import { t, getLang, setLang, L } from './i18n.js';
 import { $, $$, esc, icon, ls, initials, toast } from './util.js';
 import { hashPw } from './sha256.js';
@@ -32,7 +32,7 @@ export const isAdmin = () => me()?.role === 'admin';
 /* ---------- routing ---------- */
 const ROUTES = {
   home: V.home, guide: V.guide, course: V.course, l: V.lesson, q: V.quiz, practice: V.practice, run: V.run,
-  og: V.og, review: V.review, bank: V.bank, dash: V.dash, me: V.meView, admin: V.admin,
+  og: V.og, review: V.review, bank: V.bank, dash: V.dash, me: V.meView, admin: V.admin, answers: V.answers,
 };
 function parseHash() {
   const h = (location.hash || '').slice(1);
@@ -124,8 +124,9 @@ function menuHtml() {
       <button data-theme-btn="system" class="${th === 'system' ? 'on' : ''}" aria-label="${t('Match system')}">${icon('monitor')}</button></div></div>
     ${p ? `<a href="#guide">${icon('map')}${t('How to study this course')}</a>
     <a href="#me">${icon('chart')}${t('My analysis and sync')}</a>
+    <a href="#answers">${icon('list')}${t('My answers')}</a>
     <a href="#me-data">${icon('download')}${t('Download my data')}</a>
-    <a href="#og">${icon('book')}${t('Official Guide log')}</a>
+    ${BOOKS ? `<a href="#og">${icon('book')}${t('Official Guide log')}</a>` : ''}
     ${p.role === 'admin' ? `<a href="#admin">${icon('shield')}${t('Admin panel')}</a>` : ''}
     <button class="mi" data-act="signout">${icon('logout')}${t('Sign out')}</button>` : ''}
   </div>`;

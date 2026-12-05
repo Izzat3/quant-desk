@@ -1,5 +1,5 @@
 import { S, addEvent, myState } from '../store.js';
-import { C, bookLabel, sourceTitle, sourceShort, lessonNum } from '../course.js';
+import { C, bookLabel, sourceTitle, sourceShort, lessonNum, BOOKS } from '../course.js';
 import { t, L, fmtDate } from '../i18n.js';
 import { esc, icon, $, $$, shuffle, seeded, weekKey, pct, uid, LETTERS, copyText, toast, dayKey, msShort } from '../util.js';
 import { md, mdi, plain, snip } from '../md.js';
@@ -37,13 +37,20 @@ function bankOf(id) {
   if (id && id.startsWith('t-')) {
     const tag = id.slice(2); if (!C.topics[tag]) return null;
     const p = poolOf('t:' + tag);
-    return { id, idea: 't:' + tag, title: L(C.topics[tag]), num: '', off: p.off.filter((q) => !officialLesson(q)), course: p.course, lid: null };
+    return { id, idea: 't:' + tag, title: L(C.topics[tag]), num: '', off: BOOKS ? p.off.filter((q) => !officialLesson(q)) : [], course: p.course, lid: null };
   }
   const Ls = C.lessons[id]; if (!Ls) return null;
   const off = [];
-  for (const b of Ls.book || []) if (C.sources[b.src]?.keyed) for (const n of b.n) if (C.questions[`${b.src}-${n}`]) off.push(`${b.src}-${n}`);
+  if (BOOKS) for (const b of Ls.book || []) if (C.sources[b.src]?.keyed) for (const n of b.n) if (C.questions[`${b.src}-${n}`]) off.push(`${b.src}-${n}`);
   const idea = ideaOf((Ls.prac || [])[0]) === id ? id : null;
   return { id, idea, title: L(Ls.title), num: lessonNum(id), off, course: (Ls.prac || []).filter((q) => C.questions[q]), lid: id };
+}
+// free practice on other sites for a lesson: they open in a new tab, nothing is copied
+export const extCard = (x) => `<a class="extc${x.big ? ' big' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><span class="ex-src">${esc(x.src)}</span><b>${esc(x.t)}</b><small>${esc(x.note)}</small><span class="ex-go">${t('Open')}${icon('ext')}</span></a>`;
+export function morePracticeHtml(lid) {
+  const ext = (lid && C.lessons[lid]?.ext) || [];
+  if (!ext.length) return '';
+  return `<section class="card pad" style="margin-top:20px"><div class="chd"><div><h3>${icon('ext')}${t('More practice on other sites')}</h3><div class="sub">${t('Free, and they open in a new tab, so you can come straight back.')}</div></div></div><div class="extl">${ext.map(extCard).join('')}</div></section>`;
 }
 function stateOf(att, qid) { const a = att.get(qid); return !a ? 'new' : a.ok ? (a.first ? 'ok' : 'fix') : 'no'; }
 // first and latest try per question
@@ -84,7 +91,7 @@ function repairCard(rq) {
       <p>${nDue ? t('One new question per idea, topics mixed.') : rq.later.length ? t('Next review: {d}.', { d: fmtDate(rq.later[0].dueAt) }) : t('Fixed ideas come back here after 1, 3 and 7 days.')}</p>
       ${nDue ? `<div class="chips">${names(rq.due)}</div><div class="btns"><button class="btn pri" data-act="revall">${t('Start review')}</button></div>` : ''}
     </div>
-    <div class="repcol narrowcol">${booksSwitch()}<p class="note">${t('Official questions open in your book: you solve on paper and tap your letter, and the site checks it against the answer key. Other editions number their questions differently, so turn this off if you have a different edition.')}</p></div>
+    ${!BOOKS ? '' : `<div class="repcol narrowcol">${booksSwitch()}<p class="note">${t('Official questions open in your book: you solve on paper and tap your letter, and the site checks it against the answer key. Other editions number their questions differently, so turn this off if you have a different edition.')}</p></div>`}
   </section>`;
 }
 export function startFix(states, extra = {}) {
@@ -120,19 +127,19 @@ export function practice() {
     const all = [...b.off, ...b.course]; const x = bar(all);
     return `<a class="bankrow" href="#bank-${b.id}">
       <span class="bk-n">${esc(b.num)}</span>
-      <span class="bk-t"><b>${esc(b.title)}</b><small>${b.off.length ? `<span class="offn">${t('{n} official', { n: b.off.length })}</span>` : `<span class="muted">${t('no official questions')}</span>`} · ${t('{n} course', { n: b.course.length })}</small></span>
+      <span class="bk-t"><b>${esc(b.title)}</b><small>${BOOKS ? `${b.off.length ? `<span class="offn">${t('{n} official', { n: b.off.length })}</span>` : `<span class="muted">${t('no official questions')}</span>`} · ${t('{n} course', { n: b.course.length })}` : t('{n} questions', { n: b.course.length })}</small></span>
       <span class="bk-bar">${x.html}<small>${t('{a} of {b} solved', { a: x.ok, b: all.length })}</small></span>
       <span class="bk-st">${b.idea ? ideaChip(rq.st[b.idea]) : ''}</span>${icon('chevR')}</a>`;
   };
   const units = C.units.filter((u) => u.lessons.some((id) => C.lessons[id])).map((u) => `<div class="bankunit"><div class="label">${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</div>${u.lessons.filter((id) => C.lessons[id]).map((id) => row(bankOf(id))).join('')}</div>`).join('');
-  const later = laterTopics();
+  const later = BOOKS ? laterTopics() : [];
   const offTotal = Object.values(C.questions).filter((q) => q.book && !q.geo).length;
   const html = `<div class="page">
-    <div class="head"><div><h1>${t('Practice')}</h1><p>${t('Official questions from your books come first: {n} of them, without geometry. The course’s own questions fill the gaps and are marked “Course question”.', { n: offTotal })}</p></div></div>
+    <div class="head"><div><h1>${t('Practice')}</h1><p>${BOOKS ? t('Official questions from your books come first: {n} of them, without geometry. The course’s own questions fill the gaps and are marked “Course question”.', { n: offTotal }) : t('Every question is on this site: {n} GMAT-style questions written for this course, each with a worked explanation. Each lesson also links to free practice on other sites.', { n: Object.values(C.questions).filter((q) => !q.book).length })}</p></div></div>
     ${r && !r.done ? `<div class="notice info" style="margin-bottom:18px">${icon('play')}<div><b>${esc(r.title)}</b> · ${t('Question {a} of {b}', { a: r.idx + 1, b: r.items.length })}. <a href="${r.kind === 'quiz' ? '#q-' + r.lid : '#run'}">${t('Continue this set')}</a></div></div>` : ''}
     ${repairCard(rq)}
     <section class="card pad banks">
-      <div class="chd"><div><h3>${icon('layers')}${t('Question bank by lesson')}</h3><div class="sub">${t('Open a lesson to see every official and course question on it, what you solved and what is left.')}</div></div></div>
+      <div class="chd"><div><h3>${icon('layers')}${t('Question bank by lesson')}</h3><div class="sub">${BOOKS ? t('Open a lesson to see every official and course question on it, what you solved and what is left.') : t('Open a lesson to see every question on it, what you solved and what is left.')}</div></div></div>
       ${units}
       ${later.length ? `<div class="bankunit"><div class="label">${t('Coming in Units 5 to 7: official questions only')}</div>${later.map((x) => row(bankOf('t-' + x.tag))).join('')}</div>` : ''}
     </section>
@@ -140,7 +147,7 @@ export function practice() {
     <div class="modes">
       <section class="card mode">
         <h3>${icon('clock')}${t('Timed set, exam mode')}</h3>
-        <p>${t('Mixed questions from the lessons you opened, official ones first, 2:08 each on average, checked only at the end, like the real section.')}</p>
+        <p>${BOOKS ? t('Mixed questions from the lessons you opened, official ones first, 2:08 each on average, checked only at the end, like the real section.') : t('Mixed questions from the lessons you opened, 2:08 each on average, checked only at the end, like the real section.')}</p>
         <div class="opts"><button class="btn pri" data-act="timed" data-n="10">${t('10 questions, 21 min')}</button><button class="btn" data-act="timed" data-n="21">${t('21 questions, 45 min')}</button></div>
       </section>
       <section class="card mode">
@@ -148,11 +155,11 @@ export function practice() {
         <p>${t('The same 21 course questions for all of you this week, 45 minutes, exam mode. Your first try goes on the dashboard next to the others.')}</p>
         <div class="opts">${didSet ? `<span class="chip good">${icon('check')}${t('Done this week')}</span><a class="btn" href="#dash">${t('Compare on the dashboard')}</a>` : `<button class="btn pri" data-act="group">${t('Start the group set')}</button>`}</div>
       </section>
-      <section class="card mode">
+      ${BOOKS ? `<section class="card mode">
         <h3>${icon('book')}${t('Official Guide log')}</h3>
         <p>${t('Every official question in one grid, by topic. Enter your letter here: the app checks it against the answer key, times you and sends misses to repair.')}</p>
         <div class="opts"><a class="btn pri" href="#og">${t('Open the log')}</a></div>
-      </section>
+      </section>` : ''}
       <section class="card mode">
         <h3>${icon('spark')}${t('Claude drill on your weakest topic')}</h3>
         <p>${weak ? t('Your weakest topic so far: {topic} ({p} first try). Claude writes 5 fresh questions on it.', { topic: esc(L(C.topics[weak.tag])), p: pct(weak.r) }) : t('After about 15 answers the app knows your weakest topic.')}</p>
@@ -230,7 +237,7 @@ export function bank(param) {
     ${vis.length ? `<div class="qgrid">${vis.map((x) => tileHtml(x, `data-cq="${x.i}"`, x.i + 1, `${t('Course question {n}', { n: x.i + 1 })}, ${t(DIFF[x.d] || 'Medium')}, ${t(STATE_LABEL[x.s])}`)).join('')}</div>` : `<p class="note bank-empty">${t('No questions match this filter.')}</p>`}` : `<p class="note">${t('No course questions on this topic yet.')}</p>`;
   const html = `<div class="page">
     <a class="runback" href="#practice">${icon('chevL')}${t('Practice')}</a>
-    <div class="head"><div><h1>${b.num ? `<span class="muted">${esc(b.num)}</span> ` : ''}${esc(b.title)}</h1><p>${t('{a} official questions from your books and {b} course questions.', { a: off.length, b: course.length })}</p></div>
+    <div class="head"><div><h1>${b.num ? `<span class="muted">${esc(b.num)}</span> ` : ''}${esc(b.title)}</h1><p>${BOOKS ? t('{a} official questions from your books and {b} course questions.', { a: off.length, b: course.length }) : t('{n} questions, each with a worked explanation.', { n: course.length })}</p></div>
       ${b.lid ? `<a class="btn" href="#l-${b.lid}">${icon('read')}${t('Open the lesson')}</a>` : ''}</div>
     ${status}
     <section class="card pad bankact">
@@ -240,20 +247,21 @@ export function bank(param) {
         ${st?.phase === 'repair' ? `<button class="btn" data-act="b-fix">${icon('repeat')}${t('Fix my mistakes here')}</button>` : ''}
         ${st?.phase === 'spaced' && st.dueAt <= Date.now() ? `<button class="btn" data-act="b-rev">${icon('clock')}${t('Review now')}</button>` : ''}
       </div>
-      ${booksSwitch()}
-      <p class="note">${books ? t('Practice 10 takes official questions you have not tried yet, then course questions.') : t('Course questions only, because your books are not with you.')}</p>
+      ${BOOKS ? `${booksSwitch()}
+      <p class="note">${books ? t('Practice 10 takes official questions you have not tried yet, then course questions.') : t('Course questions only, because your books are not with you.')}</p>` : `<p class="note">${t('Practice 10 takes questions you have not tried yet first.')}</p>`}
     </section>
-    <section class="card pad">
+    ${BOOKS ? `<section class="card pad">
       <div class="chd"><div><h3>${icon('book')}${t('Official questions')} <span class="muted small">${solvedN(off)} / ${off.length}</span></h3><div class="sub">${t('Solve in the book, then tap your letter. Tap a number to start there.')}</div></div></div>
       ${offHtml}
-    </section>
-    <section class="card pad" style="margin-top:20px">
-      <div class="chd"><div><h3>${icon('target')}${t('Course questions')} <span class="chip course">${t('not official')}</span> <span class="muted small">${solvedN(course)} / ${course.length}</span></h3><div class="sub">${t('Written for this course in GMAT style. They fill the gaps the books leave.')}</div></div></div>
+    </section>` : ''}
+    <section class="card pad"${BOOKS ? ' style="margin-top:20px"' : ''}>
+      <div class="chd"><div><h3>${icon('target')}${BOOKS ? t('Course questions') : t('Questions')} <span class="chip course">${t('not official')}</span> <span class="muted small">${solvedN(course)} / ${course.length}</span></h3><div class="sub">${BOOKS ? t('Written for this course in GMAT style. They fill the gaps the books leave.') : t('Written for this course in GMAT style. Tap a number to start there.')}</div></div></div>
       ${courseHtml}
       <div class="legend">
         <span><i class="sw new"></i>${t('Not tried')}</span><span><i class="sw ok"></i>${t('Right on the first try')}</span><span><i class="sw fix"></i>${t('Fixed on a retry')}</span><span><i class="sw no"></i>${t('Wrong: try again')}</span>
       </div>
     </section>
+    ${morePracticeHtml(b.lid)}
   </div>`;
   const sub = `${b.num ? b.num + ' ' : ''}${b.title}`;
   const back = `#bank-${b.id}`;
@@ -328,6 +336,7 @@ const TOPIC_ORDER = ['fdp', 'est', 'ratio', 'pct', 'digits', 'lin', 'abs', 'exp'
 let ogDiff = 'all';
 let ogSrc = 'og22';
 export function og(param) {
+  if (!BOOKS) { go('practice'); return { html: '' }; }
   if (param && /^\d+$/.test(param) && C.og22[+param]) { startRun({ kind: 'og', title: t('Official Guide 2022'), items: [{ qid: `og22-${param}` }], back: '#og' }); return { html: '' }; }
   const rows = ogSrc === 'ogqr19' ? C.ogqr19 : C.og22;
   const first = new Map();

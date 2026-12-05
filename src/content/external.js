@@ -31,5 +31,5 @@ export const EXTERNAL = {
 // shown in every lesson, under the topic links
 export const EXT_ALL = [
   { src: 'GMAT Official', t: 'Official Starter Kit and Practice Exams 1 & 2', url: 'https://www.mba.com/exam-prep/gmat-official-starter-kit-practice-exams-1-and-2-free', note: 'Two full real-format exams and 90 official questions from the makers of the GMAT. Free with an mba.com account. Best saved for after Unit 4.', big: true },
-  { src: 'GMAT Club', t: 'Every Official Guide Quant Review question, discussed', url: 'https://gmatclub.com/forum/the-official-guide-for-gmat-quantitative-review-293854.html', note: 'Stuck on a book question? Find it here by number and read how others solved it.' },
+  { src: 'GMAT Club', t: 'Every Official Guide Quant Review question, discussed', url: 'https://gmatclub.com/forum/the-official-guide-for-gmat-quantitative-review-293854.html', note: 'Want more questions? Every question of the official Quant Review is posted here with student solutions. Solve them right on GMAT Club, no book needed.' },
 ];

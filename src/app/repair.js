@@ -4,7 +4,7 @@
 // idea comes back as one new question after 1, 3 and 7 days; a miss anywhere starts it over.
 // Questions come from the official books first (the student opens the book and enters a letter); the course's own
 // questions only fill the gaps. Every state is worked out from the answer events, so it syncs like everything else.
-import { C, lessonNum } from './course.js';
+import { C, lessonNum, BOOKS } from './course.js';
 import { eventsOf } from './metrics.js';
 import { L } from './i18n.js';
 import { ls, shuffle } from './util.js';
@@ -132,10 +132,10 @@ export function repairQueue(pid, now = Date.now()) {
 const booksMem = {};
 const booksKey = () => `qd1:books:${S.pid || ''}`;
 const booksVal = () => booksMem[booksKey()] ?? ls.get(booksKey());
-export const useBooks = () => booksVal() !== false;
+export const useBooks = () => BOOKS && booksVal() !== false;
 export const setUseBooks = (v) => { booksMem[booksKey()] = !!v; ls.set(booksKey(), !!v); };
 // whether this device has answered the books question (the first official question asks it once)
-export const booksAsked = () => { const v = booksVal(); return v === true || v === false; };
+export const booksAsked = () => { if (!BOOKS) return true; const v = booksVal(); return v === true || v === false; };
 
 function attempts(pid) {
   const m = new Map();

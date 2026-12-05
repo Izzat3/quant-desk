@@ -1,5 +1,5 @@
 import { S, myState } from '../store.js';
-import { C, nextLesson } from '../course.js';
+import { C, nextLesson, BOOKS } from '../course.js';
 import { t, L } from '../i18n.js';
 import { esc, icon, $, $$, hours, pct, dayKey, dayFromKey, mmss, toast } from '../util.js';
 import { md, mdi } from '../md.js';
@@ -201,7 +201,7 @@ export function home() {
     </div>
     <div class="td-parts" aria-hidden="true">${PARTS.map((k) => { const x = LP.parts[k]; return `<span class="${x.none ? 'none' : ''}${k === ct.part ? ' cur' : ''}"><i><b style="width:${Math.round(Math.min(1, partFill(k, x)) * 100)}%"></b></i>${t(PART_SHORT[k])}</span>`; }).join('')}</div>
     <div class="btns"><button type="button" class="btn pri lg" data-continue>${ct.resume ? esc(cl.sub) : LP.status === 'half' ? t('Continue lesson') : t('Start lesson')}${icon('chevR')}</button>${v0 ? `<a class="btn lg" href="${esc(videoUrl(v0))}" ${ext} data-watchlink="${esc(target)}">${icon('video')}${LP.parts.watch.done ? t('Watch again') : t('Watch the video')}</a>` : ''}</div>`
-    : `<p class="muted">${t('You have mastered every lesson that is ready. Use Practice and the Official Guide log until the next units arrive.')}</p><div class="btns"><a class="btn pri" href="#practice">${t('Practice')}</a></div>`}
+    : `<p class="muted">${t('You have mastered every lesson that is ready. Keep practising until the next units arrive.')}</p><div class="btns"><a class="btn pri" href="#practice">${t('Practice')}</a></div>`}
   </section>`;
 
   // ---- week tiles
@@ -246,7 +246,7 @@ export function home() {
   if (!st.guideSeen) up.push({ ic: 'map', href: '#guide', b: t('Read “How to study this course”'), s: t('10 minutes, once'), when: t('Today') });
   if (TL && v0 && !LP.parts.watch.done) up.push({ ic: 'video', v: true, href: videoUrl(v0), ext: true, b: t('Watch: {title}', { title: L(TL.title) }), s: `${t('Lesson {n}', { n: lessonNum(target) })} · ${videoSource(v0)} · ${t('opens in a new tab')}`, when: t('Today') });
   if (TL && LP.parts.prac.of && !LP.parts.prac.done) up.push({ ic: 'target', href: `#l-${target}`, part: 'prac', b: t('Finish practice for {n}', { n: lessonNum(target) }), s: `${t('{n} questions left', { n: LP.parts.prac.of - LP.parts.prac.n })}${LP.parts.prac.wrong ? ' · ' + t('{n} to fix', { n: LP.parts.prac.wrong }) : ''}`, when: t('Today') });
-  if (rq.fix.length) up.push({ ic: 'repeat', href: '#review', b: rq.fix.length === 1 ? t('1 idea to fix') : t('{n} ideas to fix', { n: rq.fix.length }), s: t('3 new questions on each, official ones first'), when: t('Today') });
+  if (rq.fix.length) up.push({ ic: 'repeat', href: '#review', b: rq.fix.length === 1 ? t('1 idea to fix') : t('{n} ideas to fix', { n: rq.fix.length }), s: t('3 new questions on each'), when: t('Today') });
   if (rq.due.length) up.push({ ic: 'clock', href: '#review', b: rq.due.length === 1 ? t('1 idea to review') : t('{n} ideas to review', { n: rq.due.length }), s: t('One new question each, topics mixed'), when: t('Today') });
   if (TL && LP.parts.book.of && !LP.parts.book.done) up.push({ ic: 'book', href: `#l-${target}`, part: 'book', b: t('Book questions for {n}', { n: lessonNum(target) }), s: t('{n} questions', { n: LP.parts.book.of - LP.parts.book.tried }), when: t('This week') });
   if (unit) { const best = unitSetBest(P.events, unit.id); up.push({ ic: 'timer', unitset: unit.id, b: t('Unit {u} timed set', { u: unit.id }), s: `${t('10 questions · 20 minutes')} · ${best ? t('best {a} of {b}', { a: best.ok, b: best.n }) : t('not tried yet')}`, when: t('This week') }); }
@@ -334,7 +334,7 @@ export function course() {
     const ids = u.lessons.filter((id) => C.lessons[id]);
     const best = unitSetBest(P.events, u.id);
     return `<section class="card unitc" id="unit-${u.id}">
-      <header class="uc-h">${ring(U.status)}<div class="uc-t"><h2>${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</h2><p>${esc(L(u.sub))}${u.atq ? ` · ${t('All the Quant ch. {c}', { c: u.atq })}` : ''}</p></div>
+      <header class="uc-h">${ring(U.status)}<div class="uc-t"><h2>${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</h2><p>${esc(L(u.sub))}${BOOKS && u.atq ? ` · ${t('All the Quant ch. {c}', { c: u.atq })}` : ''}</p></div>
         <div class="uc-n"><b>${U.done}/${U.ready}</b><small>${t('mastered')}</small><div class="bar" aria-hidden="true"><i style="width:${(U.done / Math.max(1, U.ready)) * 100}%"></i></div></div></header>
       <div class="lrows">${ids.map((id) => lessonRow(u, id)).join('')}</div>
       <div class="uc-f"><button type="button" class="btn sm" data-unitset="${u.id}">${icon('clock')}${t('Unit {u} timed set', { u: u.id })}</button><span class="note">${best ? t('Best so far: {a} of {b}', { a: best.ok, b: best.n }) : t('10 mixed questions from this unit in 20 minutes, checked at the end like the exam.')}</span></div>
@@ -357,13 +357,13 @@ export function course() {
         <dl class="cm-k">
           <div><dt>${t('Lessons mastered')}</dt><dd>${P.mastered} / ${P.total}</dd></div>
           <div><dt>${t('Course questions solved')}</dt><dd>${pracSolved} / ${pracAll}</dd></div>
-          <div><dt>${t('Book questions logged')}</dt><dd>${bookDone} / ${bookAll}</dd></div>
+          ${bookAll ? `<div><dt>${t('Book questions logged')}</dt><dd>${bookDone} / ${bookAll}</dd></div>` : ''}
         </dl>
       </section>
       <div class="units">${ready.map(unitCard).join('')}</div>
       <h2 class="soon-h">${t('Coming soon')}</h2>
       <p class="muted soon-p">${t('These units open after you finish Units 0 to 4.')}</p>
-      <div class="soon-grid">${soon.map((u) => `<div class="card soonc" aria-disabled="true"><span class="badge">${t('Coming soon')}</span><h3>${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</h3><p>${esc(L(u.sub))}</p>${(u.planned || []).length ? `<small>${t('{n} lessons planned', { n: u.planned.length })}${u.atq ? ` · ${t('ATQ ch. {c}', { c: u.atq })}` : ''}</small>` : ''}</div>`).join('')}</div>
+      <div class="soon-grid">${soon.map((u) => `<div class="card soonc" aria-disabled="true"><span class="badge">${t('Coming soon')}</span><h3>${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</h3><p>${esc(L(u.sub))}</p>${(u.planned || []).length ? `<small>${t('{n} lessons planned', { n: u.planned.length })}${BOOKS && u.atq ? ` · ${t('ATQ ch. {c}', { c: u.atq })}` : ''}</small>` : ''}</div>`).join('')}</div>
     </div></div>
   </div>`,
     mount(root) {

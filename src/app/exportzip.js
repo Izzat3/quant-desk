@@ -55,13 +55,19 @@ const iso = (ts) => new Date(ts).toISOString();
 const T = (o, lg) => (o == null ? '' : typeof o === 'string' ? o : (o[lg] || o.en || ''));
 
 function answersCsv(pid) {
-  const rows = [['date_time', 'source', 'lesson', 'question_id', 'topic', 'difficulty', 'chosen', 'correct_answer', 'right', 'seconds', 'error_reason', 'next_time', 'run_id', 'unit_set']];
+  const rows = [['date_time', 'source', 'lesson', 'question_id', 'topic', 'difficulty', 'chosen', 'correct_answer', 'right', 'seconds', 'error_reason', 'next_time', 'run_id', 'unit_set', 'question', 'chosen_text', 'correct_text']];
   for (const e of eventsOf(pid)) {
-    if (!e.q) continue;
+    if (!e.q || e.s === 'card' || e.s === 'video') continue;
     const q = C.questions[e.q];
-    const isCourse = !!q;
+    const right = typeof e.a === 'number' ? e.a : (typeof q?.a === 'number' ? q.a : null);
+    const x = e.qx || {};
+    const ch = x.ch || (q && !q.book ? (q.ch || []).map((c) => T(c, 'en')) : []);
+    // the question as saved with the answer (course text, or book + edition + number + ID), else from the current files
+    const qtext = x.b ? [x.ed, x.ch != null ? `ch. ${x.ch}` : '', `#${x.n}`, x.id ? `ID ${x.id}` : '', x.pg ? `page ${x.pg}` : ''].filter(Boolean).join(' · ')
+      : x.t || (q?.book ? [T(C.sources[q.book]?.title, 'en'), `#${q.n}`, q.code ? `ID ${q.code}` : '', q.page ? `page ${q.page}` : ''].filter(Boolean).join(' · ') : q ? T(q.q, 'en') : '');
     rows.push([iso(e.ts), e.s || '', q?.lesson ? lessonNum(q.lesson) : '', e.q, q?.tag || e.tp || '', q?.d || e.d || '',
-      typeof e.c === 'number' ? LETTERS[e.c] : '', isCourse && typeof q.a === 'number' ? LETTERS[q.a] : '', e.ok ? 1 : 0, e.ms ? Math.round(e.ms / 1000) : '', e.et || '', e.nt || '', e.run || '', e.ut ?? '']);
+      typeof e.c === 'number' ? LETTERS[e.c] : '', right != null ? LETTERS[right] : '', e.ok ? 1 : 0, e.ms ? Math.round(e.ms / 1000) : '', e.et || '', e.nt || '', e.run || '', e.ut ?? '',
+      qtext, typeof e.c === 'number' ? ch[e.c] ?? '' : '', right != null ? ch[right] ?? '' : '']);
   }
   return csv(rows);
 }
@@ -129,7 +135,7 @@ People in this file: ${who}
 
 WHAT IS INSIDE
 people/<name>/progress.json     Your full progress. Import it in Quant Desk (My analysis, "Import a progress file") to continue in another copy.
-people/<name>/answers.csv       Every answer: date, lesson, question id, topic, difficulty, your choice, the correct answer, time, error reason.
+people/<name>/answers.csv       Every answer: date, lesson, question id and the question itself, topic, difficulty, your choice, the correct answer, time, error reason.
 people/<name>/study-time.csv    Minutes per day and per page (lessons, quizzes, practice, review).
 people/<name>/lessons.csv       Each lesson: level, video, reading time, quiz scores, practice, book questions, cards.
 people/<name>/claude-feedback.md  Every Claude coach report and feedback.

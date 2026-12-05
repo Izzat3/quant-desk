@@ -1355,3 +1355,34 @@ details.fbrow .md{margin-top:10px;max-width:78ch}
 .bookask p{font-size:15px;line-height:1.6;max-width:70ch;margin-bottom:12px}
 .bookask .note{margin:10px 0 0;font-size:13px}
 .book-q .note{font-size:13.5px;margin-top:-2px}
+/* #answers: each answer with its question, the letter given and the right letter */
+.aktop{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.awho{display:flex;gap:12px;align-items:center;min-width:0}
+.actl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.apick{display:flex;gap:8px;align-items:center}
+.apick .label{margin:0}
+.apick select{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);max-width:60vw}
+.aday{font-size:14px;font-weight:600;color:var(--ink-2);margin:22px 2px 8px}
+.ans{padding:16px 18px;margin-bottom:10px;border-left:4px solid var(--good)}
+.ans.no{border-left-color:var(--bad)}
+.ahead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:10px}
+.amark{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:14px;color:var(--good)}
+.ans.no .amark{color:var(--bad)}
+.amark svg{width:16px;height:16px}
+.ans .aq{font-size:15.5px;line-height:1.6;max-width:72ch;overflow-wrap:anywhere}
+.ans .aq p{margin-bottom:8px}
+.aref{display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:1.5}
+.aref svg{flex:none;margin-top:3px;color:var(--ink-3)}
+.ans .aref + .note{margin:2px 0 0 26px}
+.apair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.apair.one{grid-template-columns:1fr}
+.aside{border-radius:12px;padding:10px 12px;background:var(--sunk);min-width:0}
+.aside .label{display:block;margin-bottom:4px}
+.aside.ok{background:var(--good-soft)}
+.aside.no{background:var(--bad-soft)}
+.aside.key{border:1px solid var(--line-2);background:transparent}
+.aopt{display:flex;gap:10px;align-items:baseline;font-size:15px;overflow-wrap:anywhere;min-width:0}
+.aopt .al{font-size:16px;flex:none}
+.awhy{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:10px;font-size:14px}
+.ans .notice{margin-top:10px}
+@media (max-width:560px){.apair{grid-template-columns:1fr}.ans{padding:14px}}

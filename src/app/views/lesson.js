@@ -1,5 +1,5 @@
 import { S, myState, patchState, addEvent, patchEvent } from '../store.js';
-import { C, unitOf, nextLesson, prevLesson, lessonNum, sourceTitle, sourceShort, glyphHtml, videoUrl, videoSource } from '../course.js';
+import { C, unitOf, nextLesson, prevLesson, lessonNum, sourceTitle, sourceShort, glyphHtml, videoUrl, videoSource, answerSnap, bookRefSnap, BOOKS } from '../course.js';
 import { udemyFor, setUdemyLink, isAdmin } from '../udemy.js';
 import { t, L } from '../i18n.js';
 import { esc, icon, $, $$, pct, debounce, copyText, toast, shuffle, LETTERS } from '../util.js';
@@ -112,8 +112,9 @@ function bankHtml(lid, P) {
     <div class="btns">
       <button type="button" class="btn pri" data-act="prac-next" ${fresh ? '' : 'disabled'}>${icon('play')}${t('Next 5 not tried')}</button>
       ${fixSt ? `<button type="button" class="btn" data-act="prac-fix">${icon('repeat')}${t('Fix my mistakes: new questions')}</button>` : ''}
-      <a class="btn ghost" href="#bank-${lid}">${icon('layers')}${t('All questions, official first')}${offN ? ` (${offN} ${t('official')})` : ''}</a>
+      <a class="btn ghost" href="#bank-${lid}">${icon('layers')}${BOOKS ? `${t('All questions, official first')}${offN ? ` (${offN} ${t('official')})` : ''}` : t('All questions')}</a>
       <button type="button" class="btn" data-act="prac-timed">${icon('clock')}${t('Timed: 10 questions, 20 min')}</button>
+      ${(C.lessons[lid].ext || []).length ? `<button type="button" class="btn ghost" data-goto="more">${icon('ext')}${t('More practice on other sites')}</button>` : ''}
     </div>`;
 }
 
@@ -272,7 +273,7 @@ export function lesson(lid) {
         <div class="lhead"><div class="lh-t"><h1><span class="ln">${esc(lessonNum(lid))}</span> ${esc(L(Ls.title))}</h1></div><div class="lacts" id="lacts">${actsHtml()}</div></div>
         <div class="meta">
           <span class="chip" id="readchip" title="${t('Counts only while the page is open and you are active')}">${icon('clock')}<span id="readlbl">${t('Reading: {a} of {b} min', { a: readMin(LP.parts.learn.readMs), b: Ls.min })}</span></span>
-          ${Ls.atq ? `<span class="chip">${icon('book')}${t('All the Quant ch. {c}', { c: Ls.atq.ch })}</span>` : ''}
+          ${BOOKS && Ls.atq ? `<span class="chip">${icon('book')}${t('All the Quant ch. {c}', { c: Ls.atq.ch })}</span>` : ''}
           <button type="button" class="chip link" data-goto="check">${t('{a} + {b} questions', { a: quizN, b: pracN })}</button>
           ${bookN ? `<button type="button" class="chip link" data-goto="book">${t('{n} book questions', { n: bookN })}</button>` : ''}
           ${LP.status === 'done' ? `<span class="chip good">${icon('check')}${t('Mastered')}</span>` : ''}
@@ -309,9 +310,9 @@ export function lesson(lid) {
         </section>` : ''}
 
         ${steps.includes('review') ? `<section class="lpart" id="part-review" data-part="review"${pg0 === 'review' ? '' : ' hidden'}>
-          ${partHead('review', t('Cards and next reading'))}
+          ${partHead('review', t(BOOKS ? 'Cards and next reading' : 'Formula cards'))}
           ${(Ls.cards || []).length ? `<p class="part-lead">${t('Say each formula out loud before you flip the card. They come back in Review on a 1, 3, 7, 14, 30 day rhythm.')}</p><div id="cardsp">${cardsHtml(lid, P)}</div>` : ''}
-          ${Ls.next ? `<div class="card pad readnext"><h3>${icon('book')}${t('Read next in the book')}</h3><div class="md">${md(L(Ls.next))}</div></div>` : ''}
+          ${BOOKS && Ls.next ? `<div class="card pad readnext"><h3>${icon('book')}${t('Read next in the book')}</h3><div class="md">${md(L(Ls.next))}</div></div>` : ''}
           ${stepNav('review')}
         </section>` : ''}
 
@@ -319,7 +320,7 @@ export function lesson(lid) {
           ${partHead('more', t('Test yourself elsewhere'))}
           <p class="part-lead">${t('Finished here? Try the same topic on other free sites. They open in a new tab, so this lesson stays where you left it.')}</p>
           ${(Ls.ext || []).length ? `<h3 class="ext-h">${t('On this topic')}</h3><div class="extl">${Ls.ext.map(extCard).join('')}</div>` : ''}
-          <h3 class="ext-h">${t('Full exams and help with book questions')}</h3><div class="extl">${(C.extAll || []).map(extCard).join('')}</div>
+          <h3 class="ext-h">${BOOKS ? t('Full exams and help with book questions') : t('Full exams and more practice')}</h3><div class="extl">${(C.extAll || []).map(extCard).join('')}</div>
           ${stepNav('more')}
         </section>
       </article>
@@ -521,9 +522,9 @@ export function lesson(lid) {
             if (i === q.a) { bt.classList.add('good'); bt.insertAdjacentHTML('beforeend', `<span class="nt">${icon('check')}${t('Correct answer')}</span>`); }
             else if (i === c) { bt.classList.add('bad'); bt.insertAdjacentHTML('beforeend', `<span class="nt">${icon('x')}${t('Your answer')}</span>`); }
           });
-          const ev = addEvent({ q: qid, c, ok: ok ? 1 : 0, s: 'prac' });
+          const ev = addEvent({ q: qid, c, ok: ok ? 1 : 0, s: 'prac', ...answerSnap(q) });
           const ex = $('.qc-ex', box);
-          const solution = (res) => `<div class="expl"><h3>${ok ? t('Correct') : t('Not quite')}</h3>${res?.nt ? `<p class="mynext">${icon('flag')}<span><b>${t('Next time I will')}</b> ${esc(res.nt)}</span></p>` : ''}<div class="md">${md(L(q.ex))}</div>${ok ? '' : `<div class="plan fix">${icon('repeat')}<span>${t('Fix <b>{idea}</b> now with 3 new questions on it, official ones from your book first. Get 2 of 3 right and it comes back after 1, 3 and 7 days.', { idea: esc(ideaLabel(ideaOf(qid))) })}</span></div><div class="btns"><button type="button" class="btn pri sm" data-qcfix="${esc(qid)}">${icon('repeat')}${t('Fix it now')}</button><span class="note">${t('Or later from Review.')}</span></div>`}</div>`;
+          const solution = (res) => `<div class="expl"><h3>${ok ? t('Correct') : t('Not quite')}</h3>${res?.nt ? `<p class="mynext">${icon('flag')}<span><b>${t('Next time I will')}</b> ${esc(res.nt)}</span></p>` : ''}<div class="md">${md(L(q.ex))}</div>${ok ? '' : `<div class="plan fix">${icon('repeat')}<span>${BOOKS ? t('Fix <b>{idea}</b> now with 3 new questions on it, official ones from your book first. Get 2 of 3 right and it comes back after 1, 3 and 7 days.', { idea: esc(ideaLabel(ideaOf(qid))) }) : t('Fix <b>{idea}</b> now with 3 new questions on it. Get 2 of 3 right and it comes back after 1, 3 and 7 days.', { idea: esc(ideaLabel(ideaOf(qid))) })}</span></div><div class="btns"><button type="button" class="btn pri sm" data-qcfix="${esc(qid)}">${icon('repeat')}${t('Fix it now')}</button><span class="note">${t('Or later from Review.')}</span></div>`}</div>`;
           if (ok) ex.innerHTML = solution();
           else {
             // first say what went wrong and what to do next time, then the solution
@@ -548,7 +549,7 @@ export function lesson(lid) {
         if (e.target.closest('[data-sheet="close"]')) { closeSheet(); return; }
         const mk = e.target.closest('[data-mark]');
         if (mk) {
-          addEvent({ q: slot.dataset.qid, s: 'book', ok: +mk.dataset.mark, ...(slot.dataset.tag ? { tp: slot.dataset.tag } : {}) });
+          addEvent({ q: slot.dataset.qid, s: 'book', ok: +mk.dataset.mark, ...bookRefSnap(slot.dataset.qid), ...(slot.dataset.tag ? { tp: slot.dataset.tag } : {}) });
           const qid = slot.dataset.qid; closeSheet(); evSig = sig(); refresh();
           toast(+mk.dataset.mark ? t('Marked right.') : t('Marked wrong. It stays red until you get it right.'));
           $(`[data-bs="${qid}"]`, root)?.focus();

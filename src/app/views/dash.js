@@ -1,5 +1,5 @@
 import { S, put, myState, patchState, exportFor, importData } from '../store.js';
-import { C } from '../course.js';
+import { C, BOOKS } from '../course.js';
 import { t, L, getLang, fmtDate, fmtDateTime } from '../i18n.js';
 import { esc, icon, $, $$, pct, hours, msShort, dayKey, dayFromKey, weekKey, uid, copyText, toast, LETTERS } from '../util.js';
 import { md } from '../md.js';
@@ -146,8 +146,8 @@ export function dash() {
     ${row(t('Questions answered'), (m) => String(m.answers))}
     ${row(t('All questions'), (m) => (m.allFirst.n ? `${pct(m.allFirst.r)}<small>${m.allFirst.ok} / ${m.allFirst.n}</small>` : '<span class="muted">—</span>'))}
     ${row(t('Medium and hard'), (m) => (m.mh.n ? `${pct(m.mh.r)}<small>${m.mh.ok} / ${m.mh.n}</small>` : '<span class="muted">—</span>'))}
-    ${row(t('Official Guide books'), og)}
-    ${row(t('Other books, self-marked'), bk)}
+    ${BOOKS ? `${row(t('Official Guide books'), og)}
+    ${row(t('Other books, self-marked'), bk)}` : ''}
     ${sec(t('Pace'))}
     ${row(t('Median time per question'), (m) => (m.median ? `${msShort(m.median)}<small>${t('target 2:08')}</small>` : '<span class="muted">—</span>'))}
     ${row(t('Rushed: wrong in under 30 s'), (m) => (m.timedN ? `${m.rushed}<small>${pct(m.rushed / m.timedN)}</small>` : '0'), (m) => m.timedN >= 10 && m.rushed / m.timedN >= 0.1)}

@@ -41,7 +41,7 @@ Focus Edition’ning ikki qoidasi strategiya uchun muhim:
     {
       h: T('2. How this course is built', '2. Kurs qanday tuzilgan', '2. Как устроен курс'),
       body: T(
-        `The course has **9 units and 42 lessons** in the same order as *Manhattan All the Quant + DI (8th edition)*, so every lesson tells you which chapter to read. Units 0–2 are ready now; the next units arrive in batches.
+        `The course has **9 units and 42 lessons** in a tested order (the same as *Manhattan All the Quant*). Everything you need is on this site, so you never have to open a book. Units 0–2 are ready now; the next units arrive in batches.
 
 Every lesson has the same parts:
 - **Plain explanation** with the English term in brackets the first time it appears, because the exam is in English.
@@ -49,10 +49,11 @@ Every lesson has the same parts:
 - **Worked examples**: try each one on paper first, then reveal the steps one by one.
 - **Traps**: the wrong answers the GMAT plants for this topic.
 - **Check yourself**: a short quiz. A lesson counts as **mastered at 70% or more**, not when you open it.
-- **Read next** in All the Quant, and **real questions** from the Official Guide 2022 that you solve in the book and log in the app.
+- **Practice**: GMAT-style questions on the site, each with a worked explanation, plus timed sets.
+- **More practice** links to Khan Academy and GMAT Club when you want extra questions on the topic.
 
-The app writes original GMAT-style questions; the books’ questions stay in the books. The app knows only their numbers and answer keys, which is enough to check and count them.`,
-        `Kurs *Manhattan All the Quant + DI (8-nashr)* kitobi tartibida **9 ta bo‘lim va 42 ta dars**dan iborat, shuning uchun har bir dars qaysi bobni o‘qishni aytadi. 0–2-bo‘limlar hozir tayyor; keyingilari qismlarga bo‘lib qo‘shiladi.
+The questions are written for this course in GMAT style. For real official questions, take the free mba.com practice exams near the end of the course.`,
+        `Kurs *Manhattan All the Quant + DI (8-nashr)* tartibida **9 ta bo‘lim va 42 ta dars**dan iborat. Kerakli hamma narsa shu saytda, kitob ochishingiz shart emas. 0–2-bo‘limlar hozir tayyor; keyingilari qismlarga bo‘lib qo‘shiladi.
 
 Har bir dars bir xil qismlardan iborat:
 - **Oddiy tushuntirish**, inglizcha atama birinchi marta qavs ichida beriladi, chunki imtihon ingliz tilida.
@@ -60,10 +61,11 @@ Har bir dars bir xil qismlardan iborat:
 - **Yechilgan misollar**: har birini avval qog‘ozda o‘zingiz yeching, keyin qadamlarni birma-bir oching.
 - **Tuzoqlar**: GMAT shu mavzuda qo‘yadigan noto‘g‘ri javoblar.
 - **O‘zingizni tekshiring**: qisqa test. Dars **70% va undan yuqori** natijada **o‘zlashtirilgan** hisoblanadi, uni ochganingizda emas.
-- All the Quant’dan **keyingi o‘qish** va Official Guide 2022'dan **haqiqiy savollar**: ularni kitobda yechib, javobni ilovaga kiritasiz.
+- **Mashq**: saytdagi GMAT uslubidagi savollar, har birining yechimi bilan, hamda vaqtli to‘plamlar.
+- **Qo‘shimcha mashq**: mavzu bo‘yicha ko‘proq savol kerak bo‘lsa, Khan Academy va GMAT Club havolalari.
 
-Ilova GMAT uslubidagi o‘z savollarini beradi; kitoblardagi savollar kitobda qoladi. Ilova faqat ularning raqamlari va javob kalitlarini biladi, tekshirish va hisoblash uchun shu yetarli.`,
-        `Курс состоит из **9 разделов и 42 уроков** в том же порядке, что и *Manhattan All the Quant + DI (8-е издание)*, поэтому каждый урок говорит, какую главу читать. Разделы 0–2 готовы; следующие будут добавляться частями.
+Savollar shu kurs uchun GMAT uslubida yozilgan. Haqiqiy rasmiy savollar uchun kurs oxirida mba.com’dagi bepul sinov imtihonlarini topshiring.`,
+        `Курс состоит из **9 разделов и 42 уроков** в проверенном порядке (как в *Manhattan All the Quant*). Всё нужное есть на сайте, открывать книги не придётся. Разделы 0–2 готовы; следующие будут добавляться частями.
 
 Каждый урок устроен одинаково:
 - **Простое объяснение**; английский термин в скобках при первом появлении, потому что экзамен на английском.
@@ -71,9 +73,10 @@ Ilova GMAT uslubidagi o‘z savollarini beradi; kitoblardagi savollar kitobda qo
 - **Разобранные примеры**: сначала решите сами на бумаге, потом открывайте шаги по одному.
 - **Ловушки**: неверные ответы, которые GMAT подкладывает в этой теме.
 - **Проверьте себя**: короткий тест. Урок считается **освоенным при результате 70% и выше**, а не когда вы его открыли.
-- **Что читать дальше** в All the Quant и **реальные вопросы** из Official Guide 2022: решаете в книге, ответ вводите в приложение.
+- **Практика**: вопросы в стиле GMAT прямо на сайте, к каждому разобранное решение, и сеты на время.
+- **Ещё практика**: ссылки на Khan Academy и GMAT Club, если по теме нужно больше вопросов.
 
-Приложение даёт собственные вопросы в стиле GMAT; вопросы из книг остаются в книгах. Приложение знает только их номера и ключи ответов — этого достаточно, чтобы проверить и посчитать.`),
+Вопросы написаны для этого курса в стиле GMAT. Реальные официальные вопросы — в бесплатных пробных экзаменах на mba.com ближе к концу курса.`),
     },
     {
       h: T('3. One study session, step by step', '3. Bir mashg‘ulot, qadamma-qadam', '3. Одно занятие по шагам'),
@@ -84,7 +87,7 @@ Ilova GMAT uslubidagi o‘z savollarini beradi; kitoblardagi savollar kitobda qo
 2. **Fix old misses, 10–15 minutes:** open Review and press Fix now, then Start review. You get new questions on the ideas you missed; rereading an explanation does not count.
 3. **New lesson, 25–35 minutes:** read slowly, write each rule in your own words, and try every worked example before you reveal it.
 4. **Quiz, 10 minutes:** take Check yourself right after reading. Below 70%? Reread the parts behind your misses and retake it tomorrow, not now.
-5. **Book, 15–20 minutes:** read the matching All the Quant section, then solve 5 real Official Guide questions and log them.
+5. **Practice, 15–20 minutes:** open the lesson’s Practice step and do a timed set. Want more? Use the More practice links (Khan Academy, GMAT Club).
 6. **Close, 2 minutes:** read your My rules list in Review and make sure every miss today has a reason and a "next time" line.
 
 Short daily sessions beat one long weekend session: memory needs sleep between repetitions.`,
@@ -94,7 +97,7 @@ Short daily sessions beat one long weekend session: memory needs sleep between r
 2. **Eski xatolarni tuzatish, 10–15 daqiqa:** Takrorlashni ochib, Fix now, keyin Start review tugmasini bosing. Xato qilgan g‘oyalaringiz bo‘yicha yangi savollar olasiz; tushuntirishni qayta o‘qish hisobga kirmaydi.
 3. **Yangi dars, 25–35 daqiqa:** sekin o‘qing, har bir qoidani o‘z so‘zlaringiz bilan yozing va har bir misolni ochishdan oldin o‘zingiz yechib ko‘ring.
 4. **Test, 10 daqiqa:** o‘qib bo‘lgach darhol «O‘zingizni tekshiring»ni bajaring. 70% dan past bo‘lsa, xatolarga sabab bo‘lgan qismlarni qayta o‘qing va testni hozir emas, ertaga qayta topshiring.
-5. **Kitob, 15–20 daqiqa:** All the Quant’ning tegishli qismini o‘qing, keyin Official Guide’dan 5 ta haqiqiy savolni yeching va ilovaga kiriting.
+5. **Mashq, 15–20 daqiqa:** darsning Mashq qadamini ochib, vaqtli to‘plamni yeching. Ko‘proq kerakmi? Qo‘shimcha mashq havolalaridan foydalaning (Khan Academy, GMAT Club).
 6. **Yakun, 2 daqiqa:** Takrorlashdagi «Mening qoidalarim» ro‘yxatini o‘qing va bugungi har bir xatoning sababi hamda «keyingi safar» qatori borligini tekshiring.
 
 Har kungi qisqa mashg‘ulotlar dam olish kunidagi bitta uzun mashg‘ulotdan samaraliroq: xotira takrorlar orasida uyquga muhtoj.`,
@@ -104,7 +107,7 @@ Har kungi qisqa mashg‘ulotlar dam olish kunidagi bitta uzun mashg‘ulotdan sa
 2. **Работа над старыми ошибками, 10–15 минут:** откройте «Повторение» и нажмите Fix now, затем Start review. Вы получите новые вопросы на идеи, где ошиблись; перечитать объяснение не считается.
 3. **Новый урок, 25–35 минут:** читайте медленно, записывайте каждое правило своими словами и решайте каждый пример до того, как откроете решение.
 4. **Тест, 10 минут:** сразу после чтения пройдите «Проверьте себя». Меньше 70%? Перечитайте части, где ошиблись, и пересдайте тест завтра, а не сейчас.
-5. **Книга, 15–20 минут:** прочитайте соответствующую часть All the Quant, затем решите 5 реальных вопросов Official Guide и внесите ответы.
+5. **Практика, 15–20 минут:** откройте шаг «Практика» в уроке и решите сет на время. Нужно больше? Воспользуйтесь ссылками «Ещё практика» (Khan Academy, GMAT Club).
 6. **Итог, 2 минуты:** перечитайте список «Мои правила» в «Повторении» и проверьте, что у каждой сегодняшней ошибки есть причина и строка «в следующий раз».
 
 Короткие ежедневные занятия лучше одного длинного в выходные: памяти нужен сон между повторениями.`),
@@ -160,9 +163,9 @@ Official Practice Exams — единственная надёжная прове
 
 Then you write one line: **"Next time I will…"**. Keep it concrete, like "write the equation before I compute". Every line you write is collected under **My rules** in Review; read them before a timed set.
 
-**Then 3 new questions on the same idea.** Official Guide questions come first (you solve them in the book and enter your letter), and course questions fill the gaps. Get **2 of 3** right and the idea is fixed for today; otherwise 3 more follow.
+**Then 3 new questions on the same idea.** You solve them right here on the site. Get **2 of 3** right and the idea is fixed for today; otherwise 3 more follow.
 
-**Then spaced checks.** The idea comes back as one question after **1, 3 and 7 days**, mixed with other topics. A miss on the way starts the fix again. The **Practice** page has a question bank for every lesson, official questions first, and Review shows every idea you are fixing and when it comes back.
+**Then spaced checks.** The idea comes back as one question after **1, 3 and 7 days**, mixed with other topics. A miss on the way starts the fix again. The **Practice** page has a question bank for every lesson, and Review shows every idea you are fixing and when it comes back.
 
 After a few weeks the Error log shows a pattern. Mostly concept or setup misses mean study more. Mostly arithmetic or misread misses mean slow down and write more.`,
         `Xatolar siz yaratadigan eng qimmatli ma’lumot. Aynan shu savolning to‘g‘ri javobini yana ko‘rish kam narsa o‘rgatadi: usulni emas, javobni eslab qolasiz. Shuning uchun Quant Desk xato ortidagi **g‘oyani** **yangi savollar** bilan tuzatadi.
@@ -176,9 +179,9 @@ After a few weeks the Error log shows a pattern. Mostly concept or setup misses 
 
 Keyin bitta qator yozasiz: **«Keyingi safar men…»**. Aniq yozing, masalan «hisoblashdan oldin tenglamani yozaman». Har bir qatoringiz Takrorlashdagi **Mening qoidalarim** bo‘limida to‘planadi; vaqtli to‘plamdan oldin ularni o‘qing.
 
-**Keyin shu g‘oya bo‘yicha 3 ta yangi savol.** Avval Official Guide savollari keladi (ularni kitobda yechib, harfni kiritasiz), bo‘sh joylarni kurs savollari to‘ldiradi. **3 tadan 2 tasi** to‘g‘ri bo‘lsa, g‘oya bugun uchun tuzatildi; aks holda yana 3 ta keladi.
+**Keyin shu g‘oya bo‘yicha 3 ta yangi savol.** Ularni shu saytning o‘zida yechasiz. **3 tadan 2 tasi** to‘g‘ri bo‘lsa, g‘oya bugun uchun tuzatildi; aks holda yana 3 ta keladi.
 
-**Keyin oraliqli tekshiruvlar.** G‘oya **1, 3 va 7 kundan** keyin bitta savol bo‘lib, boshqa mavzular bilan aralash qaytadi. Yo‘lda xato qilsangiz, tuzatish qaytadan boshlanadi. **Mashq** sahifasida har bir dars uchun savollar banki bor (avval rasmiy savollar), Takrorlash esa tuzatilayotgan har bir g‘oyani va u qachon qaytishini ko‘rsatadi.
+**Keyin oraliqli tekshiruvlar.** G‘oya **1, 3 va 7 kundan** keyin bitta savol bo‘lib, boshqa mavzular bilan aralash qaytadi. Yo‘lda xato qilsangiz, tuzatish qaytadan boshlanadi. **Mashq** sahifasida har bir dars uchun savollar banki bor, Takrorlash esa tuzatilayotgan har bir g‘oyani va u qachon qaytishini ko‘rsatadi.
 
 Bir necha haftadan keyin Xatolar jurnali qolipni ko‘rsatadi. Ko‘pincha tushuncha yoki tuzish xatolari bo‘lsa — ko‘proq o‘qing. Ko‘pincha hisob yoki noto‘g‘ri o‘qish bo‘lsa — sekinlashing va ko‘proq yozing.`,
         `Ошибки — самые ценные данные, которые вы создаёте. Снова увидеть верный ответ на тот же вопрос мало что даёт: вы запоминаете ответ, а не метод. Поэтому Quant Desk исправляет **идею** за ошибкой с помощью **новых вопросов**.
@@ -192,9 +195,9 @@ Bir necha haftadan keyin Xatolar jurnali qolipni ko‘rsatadi. Ko‘pincha tushu
 
 Затем пишете одну строку: **«В следующий раз я…»**. Конкретно, например «запишу уравнение до вычислений». Все ваши строки собираются в разделе **Мои правила** в «Повторении»; перечитывайте их перед сетом на время.
 
-**Затем 3 новых вопроса на ту же идею.** Сначала идут вопросы Official Guide (решаете в книге и вводите букву), пробелы заполняют вопросы курса. **2 из 3** верно — идея исправлена на сегодня; иначе будут ещё 3.
+**Затем 3 новых вопроса на ту же идею.** Вы решаете их прямо здесь, на сайте. **2 из 3** верно — идея исправлена на сегодня; иначе будут ещё 3.
 
-**Затем проверки с интервалами.** Идея возвращается одним вопросом через **1, 3 и 7 дней**, вперемешку с другими темами. Ошибка по пути запускает исправление заново. На странице **Практика** есть банк вопросов для каждого урока (сначала официальные), а «Повторение» показывает каждую идею, которую вы исправляете, и когда она вернётся.
+**Затем проверки с интервалами.** Идея возвращается одним вопросом через **1, 3 и 7 дней**, вперемешку с другими темами. Ошибка по пути запускает исправление заново. На странице **Практика** есть банк вопросов для каждого урока, а «Повторение» показывает каждую идею, которую вы исправляете, и когда она вернётся.
 
 Через несколько недель журнал ошибок покажет картину. Больше ошибок понятия или постановки — больше учить. Больше ошибок счёта или прочтения — замедлиться и больше записывать.`),
     },
@@ -249,32 +252,35 @@ Oflayn nusxada Claude ishlamaydi, lekin har bir Claude tugmasida **«So‘rovni 
 В офлайн-копии Claude недоступен, но у каждой кнопки Claude есть **«Скопировать запрос»**: вставьте его в любой чат с Claude.`),
     },
     {
-      h: T('8. The books and when to open them', '8. Kitoblar va ularni qachon ochish', '8. Книги и когда их открывать'),
+      h: T('8. More practice outside the site', '8. Saytdan tashqari qo‘shimcha mashq', '8. Дополнительная практика вне сайта'),
       body: T(
-        `| Book | Use it for |
-|---|---|
-| Manhattan All the Quant + DI, 8th ed. | Theory after each lesson; the course follows its chapter order |
-| GMAT Official Guide 2022 | Real questions, logged in the app (Problem Solving 1–262; geometry is skipped) |
-| Official Guide Quantitative Review 2019 | Timed sets of 21 in January |
-| Manhattan Advanced Quant | Hard questions and Unit 8 strategy, for the jump to 85+ |
+        `Everything you need to study is on this site, the same for every student. When you want extra questions, these free sites are linked in each lesson under **More practice**:
 
-Use the same files from the shared folder, so question numbers match for all three of you. The older Manhattan guides, the GMAT Club Math Book and the Math Bible are optional extra drills for a weak topic.`,
-        `| Kitob | Nima uchun |
+| Site | Use it for |
 |---|---|
-| Manhattan All the Quant + DI, 8-nashr | Har bir darsdan keyin nazariya; kurs uning boblari tartibida |
-| GMAT Official Guide 2022 | Haqiqiy savollar, ilovaga kiritiladi (Problem Solving 1–262; geometriya o‘tkazib yuboriladi) |
-| Official Guide Quantitative Review 2019 | Yanvarda 21 talik vaqtli to‘plamlar |
-| Manhattan Advanced Quant | Qiyin savollar va 8-bo‘lim strategiyasi, 85+ ga sakrash uchun |
+| Khan Academy | Short exercises to rebuild a basic topic you feel shaky on |
+| GMAT Club | Real GMAT questions with student solutions, sorted by topic and difficulty |
+| mba.com Official Starter Kit | Two full official practice exams; save them for after Unit 4 |
 
-Umumiy papkadagi bir xil fayllardan foydalaning, shunda savol raqamlari uchalangizda mos keladi. Eski Manhattan qo‘llanmalari, GMAT Club Math Book va Math Bible — zaif mavzu uchun ixtiyoriy qo‘shimcha mashqlar.`,
-        `| Книга | Для чего |
+You do not need any book. If you own one, treat it as extra practice only.`,
+        `O‘qish uchun kerakli hamma narsa shu saytda, har bir talaba uchun bir xil. Qo‘shimcha savollar kerak bo‘lsa, quyidagi bepul saytlar har bir darsda **Qo‘shimcha mashq** ostida berilgan:
+
+| Sayt | Nima uchun |
 |---|---|
-| Manhattan All the Quant + DI, 8-е изд. | Теория после каждого урока; курс идёт в порядке её глав |
-| GMAT Official Guide 2022 | Реальные вопросы, которые вы вносите в приложение (Problem Solving 1–262; геометрию пропускаем) |
-| Official Guide Quantitative Review 2019 | Сеты по 21 вопросу на время в январе |
-| Manhattan Advanced Quant | Сложные вопросы и стратегия раздела 8, для рывка к 85+ |
+| Khan Academy | O‘zingizni ishonchsiz his qilgan asosiy mavzuni qayta tiklash uchun qisqa mashqlar |
+| GMAT Club | Talabalar yechimlari bilan haqiqiy GMAT savollari, mavzu va qiyinlik bo‘yicha |
+| mba.com Official Starter Kit | Ikkita to‘liq rasmiy sinov imtihoni; ularni 4-bo‘limdan keyinga saqlang |
 
-Пользуйтесь одними и теми же файлами из общей папки, чтобы номера вопросов совпадали у всех троих. Старые пособия Manhattan, GMAT Club Math Book и Math Bible — дополнительная практика по слабой теме, по желанию.`),
+Hech qanday kitob kerak emas. Agar kitobingiz bo‘lsa, uni faqat qo‘shimcha mashq deb biling.`,
+        `Всё нужное для учёбы есть на этом сайте, одинаково для всех студентов. Если хочется больше вопросов, эти бесплатные сайты есть в каждом уроке в разделе **Ещё практика**:
+
+| Сайт | Для чего |
+|---|---|
+| Khan Academy | Короткие упражнения, чтобы восстановить базовую тему, в которой не уверены |
+| GMAT Club | Реальные вопросы GMAT с решениями студентов, по темам и сложности |
+| mba.com Official Starter Kit | Два полных официальных пробных экзамена; оставьте их на после раздела 4 |
+
+Никакие книги не нужны. Если у вас есть книга, считайте её просто дополнительной практикой.`),
     },
     {
       h: T('9. How the dashboard measures you', '9. Statistika sizni qanday o‘lchaydi', '9. Как Статистика вас измеряет'),

@@ -3,6 +3,10 @@ import { L } from './i18n.js';
 
 export const C = { content: null, lessons: {}, questions: {}, units: [], order: [], og22: [], ogqr19: [], sources: {}, topics: {}, shapes: {}, extAll: [] };
 export const KEYED = ['og22', 'ogqr19'];
+// Everyone studies on the site itself (Izzat, 5 Dec 2026): questions that need a printed book (Official Guide numbers,
+// All the Quant chapters) are hidden from lessons, practice, repair and review. The book data stays in the content, so
+// setting this to true brings the book steps back.
+export const BOOKS = false;
 
 export function loadContent(content) {
   C.content = content;
@@ -46,6 +50,22 @@ export function bookLabel(qid, t) {
   return qid;
 }
 export const selfMarkedId = (src, ch, n) => `${src}-${ch}-${n}`;
+// What the student saw, saved with each answer so a disputed mark can be checked later (#answers):
+// a: the right choice as keyed when they answered; qx: the question itself. Course and AI questions keep their text and
+// choices; official questions keep only the book, edition, number, ID and page (their text stays in the book).
+const enOf = (x) => String(x?.en ?? x ?? '');
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+export function answerSnap(q) {
+  if (!q) return {};
+  const v = globalThis.QD_BUILD ? { v: globalThis.QD_BUILD } : {};
+  if (q.book) return { a: q.a, qx: { b: q.book, ed: enOf(C.sources[q.book]?.title), n: q.n, ...(q.code ? { id: q.code } : {}), ...(q.page ? { pg: q.page } : {}), ...v } };
+  return { ...(typeof q.a === 'number' ? { a: q.a } : {}), qx: { t: cut(enOf(q.q), 700), ch: (q.ch || []).map((c) => cut(enOf(c), 160)), ...v } };
+}
+// a self-marked book problem (e.g. atq-5-3): the book, chapter and number
+export function bookRefSnap(qid) {
+  const m = /^([a-z0-9]+)-(\d+)-(\d+)$/.exec(qid || '');
+  return m && C.sources[m[1]] ? { qx: { b: m[1], ed: enOf(C.sources[m[1]].title), ch: +m[2], n: +m[3] } } : {};
+}
 // OG 2022 question numbers picked by tag for a lesson that has no book list (fallback)
 export function ogFor(lid) {
   const Ls = C.lessons[lid];

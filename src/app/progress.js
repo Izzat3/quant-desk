@@ -1,7 +1,7 @@
 // Where a student stands in every lesson and in each of its five parts.
 // One pass over the events, shared by the course sidebar, the lesson page, Today and the Course page.
 import { S, myState } from './store.js';
-import { C, bookFor, selfMarkedId, unitOf } from './course.js';
+import { C, bookFor, selfMarkedId, unitOf, BOOKS } from './course.js';
 import { eventsOf, lessonStats, timeOf } from './metrics.js';
 
 export const PARTS = ['watch', 'learn', 'check', 'prac', 'book', 'review'];
@@ -23,6 +23,7 @@ export const solved = (s) => s === 'ok' || s === 'fix';
 
 // Book entries of a lesson, expanded to items with their question ids
 export function bookGroups(lid) {
+  if (!BOOKS) return [];
   return bookFor(lid).map((b) => {
     const src = C.sources[b.src] || {};
     const keyed = !!src.keyed;

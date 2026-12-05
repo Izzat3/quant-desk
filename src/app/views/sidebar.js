@@ -1,14 +1,14 @@
 // Course sidebar: overall progress, Continue, units accordion, lessons with their five parts.
 // A sticky column on wide screens, a drawer under 960 px, a 56 px strip in focus mode.
 import { S } from '../store.js';
-import { C, unitOf, lessonNum, glyphHtml } from '../course.js';
+import { C, unitOf, lessonNum, glyphHtml, BOOKS } from '../course.js';
 import { t, L } from '../i18n.js';
 import { esc, icon, ls, $, $$, shuffle, pct } from '../util.js';
 import { app, go } from '../main.js';
 import { PARTS, continueTarget, unitSetBest } from '../progress.js';
 import { getRun, startRun } from './runner.js';
 
-export const PART_LABEL = { watch: 'Watch a video', learn: 'Learn', check: 'Check quiz', prac: 'Practice', book: 'Book questions', review: 'Cards and next reading' };
+export const PART_LABEL = { watch: 'Watch a video', learn: 'Learn', check: 'Check quiz', prac: 'Practice', book: 'Book questions', review: BOOKS ? 'Cards and next reading' : 'Formula cards' };
 export const PART_SHORT = { watch: 'Watch', learn: 'Learn', check: 'Check', prac: 'Practice', book: 'Book', review: 'Review' };
 
 export function ring(status, label) {
@@ -52,7 +52,7 @@ export function sidebarHtml(P, { lid = null, part = 'learn' } = {}) {
   const share = P.total ? P.mastered / P.total : 0;
   const units = C.units.map((u) => {
     const U = P.units[u.id];
-    const sub = [u.soon ? '' : t('{n} lessons', { n: U.ready }), u.atq ? t('ATQ ch. {c}', { c: u.atq }) : ''].filter(Boolean).join(' · ');
+    const sub = [u.soon ? '' : t('{n} lessons', { n: U.ready }), BOOKS && u.atq ? t('ATQ ch. {c}', { c: u.atq }) : ''].filter(Boolean).join(' · ');
     if (u.soon || !U.ready) {
       return `<div class="unit soon"><div class="unit-row" aria-disabled="true">${ring('todo')}<span class="ut">${u.id} · ${esc(L(u.title))}<small>${esc(L(u.sub))}</small></span><span class="badge">${t('Coming soon')}</span></div></div>`;
     }
@@ -93,12 +93,12 @@ export function sidebarHtml(P, { lid = null, part = 'learn' } = {}) {
 /* ---------- lesson steps (shared by the step bar and this menu) ---------- */
 export const STEPS = ['learn', 'check', 'prac', 'book', 'review', 'more'];
 export const STEP_SHORT = { learn: 'Learn', check: 'Check', prac: 'Practice', book: 'Book', review: 'Review', more: 'Elsewhere' };
-export const STEP_LABEL = { learn: 'Watch and read', check: 'Check quiz', prac: 'Practice', book: 'Book questions', review: 'Cards and next reading', more: 'Test yourself elsewhere' };
-export const STEP_TITLE = { learn: 'Watch and read', check: 'Check yourself', prac: 'Practice questions', book: 'Real questions from your books', review: 'Cards and next reading', more: 'Test yourself elsewhere' };
+export const STEP_LABEL = { learn: 'Watch and read', check: 'Check quiz', prac: 'Practice', book: 'Book questions', review: BOOKS ? 'Cards and next reading' : 'Formula cards', more: 'Test yourself elsewhere' };
+export const STEP_TITLE = { learn: 'Watch and read', check: 'Check yourself', prac: 'Practice questions', book: 'Real questions from your books', review: BOOKS ? 'Cards and next reading' : 'Formula cards', more: 'Test yourself elsewhere' };
 export const pageOf = (k) => (k === 'watch' ? 'learn' : STEPS.includes(k) ? k : 'learn');
 export function stepsFor(lid, LP) {
   const Ls = C.lessons[lid];
-  return STEPS.filter((k) => !(k === 'book' && LP.parts.book.none) && !(k === 'review' && LP.parts.review.none && !Ls.next));
+  return STEPS.filter((k) => !(k === 'book' && LP.parts.book.none) && !(k === 'review' && LP.parts.review.none && !(BOOKS && Ls.next)));
 }
 export function stepDone(k, LP) {
   if (k === 'learn') return LP.parts.learn.done && LP.parts.watch.done;

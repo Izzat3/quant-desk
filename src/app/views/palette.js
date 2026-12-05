@@ -1,5 +1,5 @@
 // Quick search (Ctrl K, or /): jump to any lesson or page by typing a few letters, in any of the three languages.
-import { C, lessonNum, unitOf } from '../course.js';
+import { C, lessonNum, unitOf, BOOKS } from '../course.js';
 import { t, L } from '../i18n.js';
 import { esc, icon, $ } from '../util.js';
 
@@ -15,7 +15,7 @@ function buildItems() {
   const pages = [
     ['#home', 'home', t('Today')], ['#course', 'layers', t('Course map')], ['#practice', 'target', t('Practice')],
     ['#review', 'repeat', t('Review')], ['#dash', 'users', t('Dashboard')], ['#guide', 'map', t('How to study this course')],
-    ['#og', 'book', t('Official Guide log')], ['#me', 'chart', t('My analysis and sync')],
+    ...(BOOKS ? [['#og', 'book', t('Official Guide log')]] : []), ['#me', 'chart', t('My analysis and sync')], ['#answers', 'list', t('My answers')],
   ].map(([href, ic, label]) => ({ href, ic, label, sub: t('Page'), hay: norm(label + ' ' + href.slice(1)) }));
   const lessons = C.order.map((id) => {
     const Ls = C.lessons[id]; const u = unitOf(id);
