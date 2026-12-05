@@ -65,7 +65,7 @@ function ideaChip(s) {
 }
 function booksSwitch() {
   const on = useBooks();
-  return `<label class="bookswitch"><input type="checkbox" data-books ${on ? 'checked' : ''}><span>${t('My books are with me')}</span><small>${on ? t('Official questions first') : t('Course questions only')}</small></label>`;
+  return `<label class="bookswitch"><input type="checkbox" data-books ${on ? 'checked' : ''}><span>${t('I have the Official Guide 2022 and Quant Review 2019')}</span><small>${on ? t('Official questions first') : t('Course questions only')}</small></label>`;
 }
 // the fix and review card used on Practice and Review
 function repairCard(rq) {
@@ -84,7 +84,7 @@ function repairCard(rq) {
       <p>${nDue ? t('One new question per idea, topics mixed.') : rq.later.length ? t('Next review: {d}.', { d: fmtDate(rq.later[0].dueAt) }) : t('Fixed ideas come back here after 1, 3 and 7 days.')}</p>
       ${nDue ? `<div class="chips">${names(rq.due)}</div><div class="btns"><button class="btn pri" data-act="revall">${t('Start review')}</button></div>` : ''}
     </div>
-    <div class="repcol narrowcol">${booksSwitch()}<p class="note">${t('Official questions open in your book: you solve on paper and tap your letter, and the site checks it against the answer key.')}</p></div>
+    <div class="repcol narrowcol">${booksSwitch()}<p class="note">${t('Official questions open in your book: you solve on paper and tap your letter, and the site checks it against the answer key. Other editions number their questions differently, so turn this off if you have a different edition.')}</p></div>
   </section>`;
 }
 export function startFix(states, extra = {}) {
@@ -344,13 +344,16 @@ export function og(param) {
     const ns = groups[tag]; if (!ns || !ns.length) return '';
     const isGeo = tag === 'geo';
     return `<div class="og-sec"><h3>${isGeo ? t('Geometry: skip, not on GMAT Focus') : esc(L(C.topics[tag]))} <span class="muted small">${ns.length}</span></h3>
-      <div class="og-grid">${ns.map((n) => { const s = first.get(`${ogSrc}-${n}`); const pg = rows[n][3]; const lid = inLesson[n]; const tip = [pg ? t('page {p}', { p: pg }) : '', lid ? t('Lesson {l}', { l: `${C.units.find((u) => u.lessons.includes(lid)).id}.${C.lessons[lid].n}` }) : ''].filter(Boolean).join(' · '); return `<button data-og="${n}" class="${isGeo ? 'geo' : s === 1 ? 'ok' : s === 0 ? 'no' : ''}" ${isGeo ? 'disabled' : ''} aria-label="${t('Question {n}', { n })}${tip ? ', ' + esc(tip) : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${n}</button>`; }).join('')}</div></div>`;
+      <div class="og-grid">${ns.map((n) => { const s = first.get(`${ogSrc}-${n}`); const pg = rows[n][3]; const lid = inLesson[n]; const code = C.questions[`${ogSrc}-${n}`]?.code; const tip = [code ? `ID ${code}` : '', pg ? t('page {p}', { p: pg }) : '', lid ? t('Lesson {l}', { l: `${C.units.find((u) => u.lessons.includes(lid)).id}.${C.lessons[lid].n}` }) : ''].filter(Boolean).join(' · '); return `<button data-og="${n}" class="${isGeo ? 'geo' : s === 1 ? 'ok' : s === 0 ? 'no' : ''}" ${isGeo ? 'disabled' : ''} aria-label="${t('Question {n}', { n })}${tip ? ', ' + esc(tip) : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${n}</button>`; }).join('')}</div></div>`;
   };
   const intro = ogSrc === 'ogqr19'
     ? t('Problem Solving questions 1–176 from the Quantitative Review 2019, sorted by topic. Geometry is crossed out because GMAT Focus has none. Question text stays in your book; this page holds only numbers and the answer key.')
-    : t('Problem Solving questions 1–262, sorted by topic. Easy 1–99, medium 100–167, hard 168–262. Geometry is crossed out because GMAT Focus has none. Question text stays in your book; this page holds only numbers and the answer key.');
+    : t('Problem Solving questions 1–262 from the GMAT Official Guide 2022, sorted by topic. Easy 1–99, medium 100–167, hard 168–262. Geometry is crossed out because GMAT Focus has none. Question text stays in your book; this page holds only numbers and the answer key.');
+  const edNote = ogSrc === 'ogqr19'
+    ? t('The answer key fits only this edition. Other editions number their questions differently, so check the page number when you open a question.')
+    : t('The answer key fits only this edition. Other editions and the online question bank number their questions differently, so each question shows the ID printed above it in the book.');
   const html = `<div class="page">
-    <div class="head"><div><h1>${t('Official Guide log')}</h1><p>${intro}</p></div>
+    <div class="head"><div><h1>${t('Official Guide log')}</h1><p>${intro}</p><p class="note" style="margin-top:6px">${edNote}</p></div>
       <div class="og-ctl"><div class="seg" role="group" aria-label="${t('Book')}">${['og22', 'ogqr19'].map((k) => `<button data-src="${k}" class="${ogSrc === k ? 'on' : ''}" aria-pressed="${ogSrc === k}">${esc(sourceShort(k))}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="${t('Difficulty')}">${[['all', t('All')], ['e', t('Easy')], ['m', t('Medium')], ['h', t('Hard')]].map(([k, l]) => `<button data-diff="${k}" class="${ogDiff === k ? 'on' : ''}" aria-pressed="${ogDiff === k}">${l}</button>`).join('')}</div></div></div>
     <section class="card kpis" style="margin-bottom:20px">

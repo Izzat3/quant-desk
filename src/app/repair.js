@@ -8,6 +8,7 @@ import { C, lessonNum } from './course.js';
 import { eventsOf } from './metrics.js';
 import { L } from './i18n.js';
 import { ls, shuffle } from './util.js';
+import { S } from './store.js';
 
 const DAY = 864e5, SLACK = 3 * 36e5; // a little slack so "tomorrow morning" counts as a day
 export const GAPS = [1, 3, 7];
@@ -126,9 +127,15 @@ export function repairQueue(pid, now = Date.now()) {
 }
 
 /* ---------- picking new questions ---------- */
-// per device: whether the books are at hand (official questions need the book)
-export const useBooks = () => ls.get('qd1:books') !== false;
-export const setUseBooks = (v) => ls.set('qd1:books', !!v);
+// per person on this device: whether the books are at hand (official questions need the exact book)
+// (kept in memory too, so the choice holds for this visit even where the browser blocks storage)
+const booksMem = {};
+const booksKey = () => `qd1:books:${S.pid || ''}`;
+const booksVal = () => booksMem[booksKey()] ?? ls.get(booksKey());
+export const useBooks = () => booksVal() !== false;
+export const setUseBooks = (v) => { booksMem[booksKey()] = !!v; ls.set(booksKey(), !!v); };
+// whether this device has answered the books question (the first official question asks it once)
+export const booksAsked = () => { const v = booksVal(); return v === true || v === false; };
 
 function attempts(pid) {
   const m = new Map();

@@ -2,7 +2,7 @@ import { quickChecks } from './quickcheck.js';
 import { EXTERNAL, EXT_ALL } from './external.js';
 import { topics, shapes, units, schedule, sources } from './meta.js';
 import { guide } from './guide.js';
-import { OG22 } from './og22.js';
+import { OG22, OG22_ID } from './og22.js';
 import { OGQR19 } from './ogqr19.js';
 import { BOOK } from './books.js';
 import { VIDEOS } from './videos.js';
@@ -96,6 +96,6 @@ export function buildContent() {
     version: `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}-${Object.keys(lessons).length}`,
     builtAt: d.toISOString(),
     plannedLessons: 42,
-    guide, schedule, topics, shapes, units, sources, lessons, questions, og22: OG22, ogqr19: OGQR19, extAll: EXT_ALL,
+    guide, schedule, topics, shapes, units, sources, lessons, questions, og22: OG22, og22id: OG22_ID, ogqr19: OGQR19, extAll: EXT_ALL,
   };
 }

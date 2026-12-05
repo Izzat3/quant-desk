@@ -1349,3 +1349,9 @@ details.fbrow .md{margin-top:10px;max-width:78ch}
 .refl2 .label{display:block;margin:10px 0 6px}
 .chd h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .chip.off{background:var(--accent-soft);color:var(--accent-ink)}
+/* the books question at the first official question */
+.bookask{border:1px solid var(--warn-line);background:var(--warn-soft);border-radius:14px;padding:16px 18px;margin-bottom:6px}
+.bookask h3{font-size:16px;margin-bottom:6px}
+.bookask p{font-size:15px;line-height:1.6;max-width:70ch;margin-bottom:12px}
+.bookask .note{margin:10px 0 0;font-size:13px}
+.book-q .note{font-size:13.5px;margin-top:-2px}

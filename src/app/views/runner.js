@@ -8,7 +8,7 @@ import { TARGET_MS, RUSH_MS } from '../metrics.js';
 import { claudeState, ask, errorText, langLine, toClaude, copyLabel, opensChat } from '../claude.js';
 import { onTick } from '../track.js';
 import { writeFeedback, runMilestone } from '../feedback.js';
-import { ideaOf, ideaStates, ideaLabel, pickFor, ROUND, GAPS, ERR_TYPES, NEXT_LINES, fixItems } from '../repair.js';
+import { ideaOf, ideaStates, ideaLabel, pickFor, ROUND, GAPS, ERR_TYPES, NEXT_LINES, fixItems, setUseBooks, booksAsked } from '../repair.js';
 
 const KEY = () => `qd1:run:${S.pid}`;
 export function getRun() { const r = ls.get(KEY()); return r && r.items ? r : null; }
@@ -40,6 +40,7 @@ function qTags(q) {
   const tags = [];
   if (q.book) tags.push(`<span class="chip off">${icon('book')}${t('Official')} · ${esc(sourceShort(q.book))} · PS #${q.n}</span>`);
   if (q.book && q.page) tags.push(`<span class="chip">${t('page {p}', { p: q.page })}</span>`);
+  if (q.book && q.code) tags.push(`<span class="chip" title="${t('The ID printed above the question in the book')}">ID ${esc(q.code)}</span>`);
   if (q.isAI) tags.push(`<span class="chip ai">${icon('spark')}${t('AI practice, not official')}</span>`);
   else if (!q.book) tags.push(`<span class="chip course" title="${t('Written for this course. Official questions from your books come first.')}">${t('Course question, not official')}</span>`);
   if (q.tag && C.topics[q.tag]) tags.push(`<span class="chip">${esc(L(C.topics[q.tag]))}</span>`);
@@ -89,12 +90,15 @@ export function runnerView(r, { inLesson = false } = {}) {
   const okN = Object.values(r.res).filter((x) => x.ok).length;
   const dots = r.items.map((x0, i) => { const x = r.res[i]; let c = ''; if (i === r.idx) c = 'c'; else if (x) c = r.feedback === 'now' ? (x.ok ? 'g' : 'b') : 'c'; return `<i class="${c}${extra(x0) ? ' x' : ''}"></i>`; }).join('');
   const timerSub = r.limitMs ? t('left for the set') : t('this question · target {t}', { t: mmss(TARGET_MS) });
+  // the first official question on this device: make sure the student has this exact book, or the letters will not match
+  const asking = !!q.book && !res && !booksAsked();
   const qtext = q.book
-    ? `<div class="qtext book-q"><p>${q.book === 'og22' ? t('Open the Official Guide 2022, Problem Solving question {n}, solve it on paper, then choose your letter here. The timer is running.', { n: q.n }) : t('Open {book}, Problem Solving question {n} on page {p}, solve it on paper, then choose your letter here. The timer is running.', { book: sourceTitle(q.book), n: q.n, p: q.page || '?' })}</p></div>`
+    ? `<div class="qtext book-q"><p>${bookWhere(q)}</p>${asking ? '' : `<p class="note">${editionNote(q)}</p>`}</div>`
     : `<div class="qtext">${md(L(q.q))}</div>`;
-  const choices = q.book
-    ? `<div class="letters">${LETTERS.map((_, i) => choiceHtml({ ...q, ch: [] }, r, i, revealed)).join('')}</div>`
-    : `<div class="choices">${(q.ch || []).map((_, i) => choiceHtml(q, r, i, revealed)).join('')}</div>`;
+  const choices = asking ? bookAskHtml(q)
+    : q.book
+      ? `<div class="letters">${LETTERS.map((_, i) => choiceHtml({ ...q, ch: [] }, r, i, revealed)).join('')}</div>`
+      : `<div class="choices">${(q.ch || []).map((_, i) => choiceHtml(q, r, i, revealed)).join('')}</div>`;
   let expl = '';
   if (reflecting) expl = reflectHtml(q, res);
   else if (revealed) {
@@ -114,7 +118,7 @@ export function runnerView(r, { inLesson = false } = {}) {
   const kbd = `<span class="kbd" style="color:inherit;background:transparent;border-color:currentColor">Enter</span>`;
   const actions = `<div class="ractions">
     <span class="note">${r.feedback === 'end' ? t('Exam mode: answers are checked at the end.') : ''}</span>
-    <div class="btns">${!res ? `<button class="btn pri" data-act="submit" ${canSubmit ? '' : 'disabled'}>${t('Submit')} ${kbd}</button>` : reflecting ? '' : `<button class="btn pri" data-act="next">${nextLabel} ${kbd}</button>`}</div>
+    <div class="btns">${asking ? '' : !res ? `<button class="btn pri" data-act="submit" ${canSubmit ? '' : 'disabled'}>${t('Submit')} ${kbd}</button>` : reflecting ? '' : `<button class="btn pri" data-act="next">${nextLabel} ${kbd}</button>`}</div>
   </div>`;
   const side = inLesson ? '' : `<div class="rside">
       ${revealed && !reflecting && !res.ok && !q.book ? explainBox(q, res.c, false) : ''}
@@ -145,6 +149,38 @@ export function runnerView(r, { inLesson = false } = {}) {
     </div>
   </div>`;
   return { html, ctx: r.kind === 'quiz' ? `Q:${r.lid}` : (r.kind === 'og' ? 'B' : 'P'), keepScroll: false, mount: (root) => mountRunner(root, r, inLesson) };
+}
+
+// where to find an official question, named by its exact edition
+function bookWhere(q) {
+  if (q.book === 'og22') return q.code
+    ? t('Open the GMAT Official Guide 2022, Problem Solving question {n} (ID {id}), solve it on paper, then choose your letter here. The timer is running.', { n: q.n, id: esc(q.code) })
+    : t('Open the GMAT Official Guide 2022, Problem Solving question {n}, solve it on paper, then choose your letter here. The timer is running.', { n: q.n });
+  return t('Open {book}, Problem Solving question {n} on page {p}, solve it on paper, then choose your letter here. The timer is running.', { book: sourceTitle(q.book), n: q.n, p: q.page || '?' });
+}
+function editionNote(q) {
+  return t('The answer key is for this exact book. Other editions and the online question bank number their questions differently.') + (q.code ? ' ' + t('In another edition, look for the ID {id}.', { id: esc(q.code) }) : '');
+}
+function bookAskHtml(q) {
+  return `<div class="bookask" id="bookask">
+    <h3>${t('Do you have this book?')}</h3>
+    <p>${t('This question is in the <b>{book}</b>, and the site checks your letter against that book’s answer key. Other editions (2023–2024, 2024–2025 Focus) and the online question bank number their questions differently, so with them a right answer can show as wrong.', { book: esc(sourceTitle(q.book)) })}</p>
+    <div class="btns"><button type="button" class="btn pri" data-act="books-yes">${t('Yes, I have this book')}</button><button type="button" class="btn" data-act="books-no">${t('No, give me course questions')}</button></div>
+    <p class="note">${t('This choice covers both official books the site uses, the Official Guide 2022 and the Quantitative Review 2019. You can change it on the Practice page.')}</p>
+  </div>`;
+}
+// no books: the official questions still ahead in this set become course questions on the same idea (or drop out)
+function dropBookItems(r) {
+  const used = new Set(r.items.map((x) => x.qid));
+  const keep = r.items.slice(0, r.idx);
+  for (const it of r.items.slice(r.idx)) {
+    const q = C.questions[it.qid];
+    if (!q?.book || it.ai) { keep.push(it); continue; }
+    const idea = it.fix || it.rev || ideaOf(it.qid);
+    const alt = idea ? pickFor(S.pid, idea, 1, { books: false, avoid: used, d: q.d || 'm' })[0] : null;
+    if (alt) { used.add(alt.qid); keep.push({ ...it, qid: alt.qid, ...(it.fix || it.rev ? { k: alt.kind } : {}) }); }
+  }
+  r.items = keep;
 }
 
 // a strip on top of repair and review questions: which idea, and why this question
@@ -300,13 +336,26 @@ function mountRunner(root, r, inLesson) {
     if (r.idx >= r.items.length - 1) { finish(r); render(); return; }
     r.idx++; r.qStart = Date.now(); r.sel = null; saveRun(r); render();
   };
+  const asking = !!$('#bookask', root);
+  const booksAnswer = (has) => {
+    const lost = Date.now() - r.qStart; r.qStart = Date.now(); if (r.limitMs) r.started += lost;
+    setUseBooks(has);
+    if (has) { saveRun(r); render(); return; }
+    if (r.kind === 'og') { clearRun(); toast(t('Book questions are off. Practice uses course questions now.')); go((r.back || '#practice').replace(/^#/, '')); return; }
+    dropBookItems(r);
+    toast(t('Book questions are off. The rest of this set uses course questions.'));
+    if (!r.items.length) { clearRun(); go((r.back || '#practice').replace(/^#/, '')); return; }
+    if (r.idx >= r.items.length) finish(r);
+    saveRun(r); render();
+  };
   const onKey = (e) => {
     const res = r.res[r.idx];
+    if (asking) return;
     if (e.target.closest('textarea,input')) { if (e.key === 'Enter' && e.target.id === 'ntin') { e.preventDefault(); reflectDone(); } return; }
     const k = e.key.toUpperCase();
     const li = LETTERS.indexOf(k); const ni = ['1', '2', '3', '4', '5'].indexOf(e.key);
     if (li >= 0 || ni >= 0) { if (!res) { choose(li >= 0 ? li : ni); e.preventDefault(); } }
-    else if (e.key === 'Enter') { if (e.target.closest('button,a')) return; e.preventDefault(); if (res && !res.ref && r.feedback === 'now') reflectDone(); else if (res) next(); else submit(); }
+    else if (e.key === 'Enter') { if (e.target.closest('button,a') && !e.target.closest('[data-choice]')) return; e.preventDefault(); if (res && !res.ref && r.feedback === 'now') reflectDone(); else if (res) next(); else submit(); }
     else if (k === 'N' && res && (res.ref || r.feedback !== 'now')) { e.preventDefault(); next(); }
   };
   // remember the place for "Continue": lesson, part and question
@@ -320,6 +369,8 @@ function mountRunner(root, r, inLesson) {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act;
     if (act === 'submit') submit();
+    else if (act === 'books-yes') booksAnswer(true);
+    else if (act === 'books-no') booksAnswer(false);
     else if (act === 'next') next();
     else if (act === 'reflect') reflectDone();
     else if (act === 'quit') { if (a.dataset.sure) { finish(r); render(); } else { a.dataset.sure = '1'; a.innerHTML = `${icon('x')}${t('Press again to stop and see results')}`; } }

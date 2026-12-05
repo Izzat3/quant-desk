@@ -22,7 +22,8 @@ export function loadContent(content) {
     (content[src] || []).forEach((row, n) => {
       if (!row) return;
       const [a, d, tag, page] = row;
-      C.questions[`${src}-${n}`] = { id: `${src}-${n}`, book: src, n, a: 'ABCDE'.indexOf(a), d, tag, geo: tag === 'geo', ...(page ? { page } : {}) };
+      const code = content[`${src}id`]?.[n] || null; // the ID printed in the book, e.g. PS02991
+      C.questions[`${src}-${n}`] = { id: `${src}-${n}`, book: src, n, a: 'ABCDE'.indexOf(a), d, tag, geo: tag === 'geo', ...(page ? { page } : {}), ...(code ? { code } : {}) };
     });
   }
 }
