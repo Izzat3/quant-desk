@@ -11,7 +11,8 @@ import { unameError } from './admin.js';
 import { feedbackSectionHtml, mountFeedbackSection, pasteBack } from '../feedback.js';
 import { toClaude, copyLabel, opensChat } from '../claude.js';
 import { saveExport } from '../exportzip.js';
-import { personMetrics, ranks, eventsOf, weakestTopics, reviewQueue, studyByWeek } from '../metrics.js';
+import { personMetrics, ranks, eventsOf, weakestTopics, studyByWeek } from '../metrics.js';
+import { ERR_TYPES } from '../repair.js';
 import { hbars, lines, legend, mountTips } from '../charts.js';
 import { courseProgress, masteryLevel, LEVELS } from '../progress.js';
 import { writeFeedback, fbDocs } from '../feedback.js';
@@ -128,7 +129,7 @@ export function dash() {
   const col = (fn, warn) => ps.map((p) => { const m = byPid[p.id]; const v = fn(m); const w = warn && warn(m); return `<td class="${w ? 'w' : ''}">${w ? icon('alert') : ''}${v}</td>`; }).join('');
   const row = (label, fn, warn) => `<tr><th>${label}</th>${col(fn, warn)}</tr>`;
   const sec = (label) => `<tr class="sec"><th colspan="${ps.length + 1}">${label}</th></tr>`;
-  const et = (m) => { const e = m.errTypes; const tot = e.concept + e.careless + e.timing + e.misread; return tot ? `${t('Concept')} ${e.concept} · ${t('Careless')} ${e.careless} · ${t('Timing')} ${e.timing} · ${t('Misread')} ${e.misread}` : '<span class="muted">—</span>'; };
+  const et = (m) => { const e = m.errTypes; const parts = ERR_TYPES.filter(([k]) => e[k]).map(([k, l]) => `${t(l)} ${e[k]}`); return parts.length ? parts.join(' · ') : '<span class="muted">—</span>'; };
   const mock = (m) => { const l = m.lastMock; if (!l) return `<span class="muted">${t('none logged')}</span>`; const prev = m.mocks[m.mocks.length - 2]; const d = prev ? l.quant - prev.quant : null; return `Q${l.quant}${d != null ? `<small>${d >= 0 ? '+' : ''}${d} ${t('since the last one')}</small>` : `<small>${esc(l.date)}</small>`}`; };
   const og = (m) => { const v = m.bySource.og; return v ? `${pct(v.r)}<small>${v.ok} / ${v.n}</small>` : '<span class="muted">—</span>'; };
   const bk = (m) => (m.book?.n ? `${m.book.n}<small>${t('{k} marked right', { k: m.book.ok })}</small>` : '<span class="muted">—</span>');

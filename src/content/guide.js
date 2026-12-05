@@ -81,31 +81,31 @@ Ilova GMAT uslubidagi o‘z savollarini beradi; kitoblardagi savollar kitobda qo
         `A good session is **60–90 minutes**. Keep paper and a pencil next to the laptop, and no calculator.
 
 1. **Warm up, 5 minutes:** open Review and do the formula cards that are due.
-2. **Fix old misses, 10–15 minutes:** do the questions due in Review. Solve them again from scratch; rereading the explanation does not count.
+2. **Fix old misses, 10–15 minutes:** open Review and press Fix now, then Start review. You get new questions on the ideas you missed; rereading an explanation does not count.
 3. **New lesson, 25–35 minutes:** read slowly, write each rule in your own words, and try every worked example before you reveal it.
 4. **Quiz, 10 minutes:** take Check yourself right after reading. Below 70%? Reread the parts behind your misses and retake it tomorrow, not now.
 5. **Book, 15–20 minutes:** read the matching All the Quant section, then solve 5 real Official Guide questions and log them.
-6. **Close, 2 minutes:** for each miss, pick why it happened: concept, careless, timing or misread.
+6. **Close, 2 minutes:** read your My rules list in Review and make sure every miss today has a reason and a "next time" line.
 
 Short daily sessions beat one long weekend session: memory needs sleep between repetitions.`,
         `Yaxshi mashg‘ulot **60–90 daqiqa** davom etadi. Noutbuk yonida qog‘oz va qalam bo‘lsin, kalkulyator bo‘lmasin.
 
 1. **Qizish, 5 daqiqa:** Takrorlash bo‘limini ochib, vaqti kelgan formula kartalarini o‘ting.
-2. **Eski xatolarni tuzatish, 10–15 daqiqa:** Takrorlashdagi vaqti kelgan savollarni yeching. Ularni boshidan qayta yeching; tushuntirishni qayta o‘qish hisobga kirmaydi.
+2. **Eski xatolarni tuzatish, 10–15 daqiqa:** Takrorlashni ochib, Fix now, keyin Start review tugmasini bosing. Xato qilgan g‘oyalaringiz bo‘yicha yangi savollar olasiz; tushuntirishni qayta o‘qish hisobga kirmaydi.
 3. **Yangi dars, 25–35 daqiqa:** sekin o‘qing, har bir qoidani o‘z so‘zlaringiz bilan yozing va har bir misolni ochishdan oldin o‘zingiz yechib ko‘ring.
 4. **Test, 10 daqiqa:** o‘qib bo‘lgach darhol «O‘zingizni tekshiring»ni bajaring. 70% dan past bo‘lsa, xatolarga sabab bo‘lgan qismlarni qayta o‘qing va testni hozir emas, ertaga qayta topshiring.
 5. **Kitob, 15–20 daqiqa:** All the Quant’ning tegishli qismini o‘qing, keyin Official Guide’dan 5 ta haqiqiy savolni yeching va ilovaga kiriting.
-6. **Yakun, 2 daqiqa:** har bir xato uchun sababini belgilang: tushuncha (concept), e’tiborsizlik (careless), vaqt (timing) yoki noto‘g‘ri o‘qish (misread).
+6. **Yakun, 2 daqiqa:** Takrorlashdagi «Mening qoidalarim» ro‘yxatini o‘qing va bugungi har bir xatoning sababi hamda «keyingi safar» qatori borligini tekshiring.
 
 Har kungi qisqa mashg‘ulotlar dam olish kunidagi bitta uzun mashg‘ulotdan samaraliroq: xotira takrorlar orasida uyquga muhtoj.`,
         `Хорошее занятие длится **60–90 минут**. Рядом с ноутбуком — бумага и карандаш, без калькулятора.
 
 1. **Разминка, 5 минут:** откройте «Повторение» и пройдите карточки с формулами, у которых подошёл срок.
-2. **Работа над старыми ошибками, 10–15 минут:** решите вопросы, которые ждут в «Повторении». Решайте заново с нуля; перечитать объяснение не считается.
+2. **Работа над старыми ошибками, 10–15 минут:** откройте «Повторение» и нажмите Fix now, затем Start review. Вы получите новые вопросы на идеи, где ошиблись; перечитать объяснение не считается.
 3. **Новый урок, 25–35 минут:** читайте медленно, записывайте каждое правило своими словами и решайте каждый пример до того, как откроете решение.
 4. **Тест, 10 минут:** сразу после чтения пройдите «Проверьте себя». Меньше 70%? Перечитайте части, где ошиблись, и пересдайте тест завтра, а не сейчас.
 5. **Книга, 15–20 минут:** прочитайте соответствующую часть All the Quant, затем решите 5 реальных вопросов Official Guide и внесите ответы.
-6. **Итог, 2 минуты:** для каждой ошибки отметьте причину: понятие (concept), невнимательность (careless), время (timing) или неверное прочтение (misread).
+6. **Итог, 2 минуты:** перечитайте список «Мои правила» в «Повторении» и проверьте, что у каждой сегодняшней ошибки есть причина и строка «в следующий раз».
 
 Короткие ежедневные занятия лучше одного длинного в выходные: памяти нужен сон между повторениями.`),
     },
@@ -149,33 +149,54 @@ Official Practice Exams — единственная надёжная прове
     {
       h: T('5. How to handle mistakes', '5. Xatolar bilan qanday ishlash kerak', '5. Как работать с ошибками'),
       body: T(
-        `Mistakes are the most valuable data you produce. Every miss goes to **Review** and comes back after **1, 3 and 7 days**; getting it right three times clears it.
+        `Mistakes are the most valuable data you produce. Seeing the right answer to the same question again teaches little, because you remember the answer, not the method. So Quant Desk fixes the **idea** behind the miss with **new questions**.
 
-When you miss a question, ask which of four things happened:
+**Right after a miss, before the solution**, you pick why it happened:
 - **Concept**: you did not know the rule or the method. Fix: reread the lesson section and ask Claude why.
-- **Careless**: you knew it but made an arithmetic or sign slip. Fix: write every step and check the last line.
-- **Timing**: you would have solved it with more time. Fix: practice the method until it is fast, and use the guess rule.
+- **Setup**: you knew the rule but turned the words into the wrong equation or picked the wrong method. Fix: write what x stands for and one equation before any arithmetic.
+- **Arithmetic**: right method, but a slip in a sign, a fraction or a carry. Fix: write every step and check the last line.
 - **Misread**: you answered a different question, for example x instead of x + 1. Fix: before choosing, reread the last sentence of the question.
+- **Time**: you would have solved it with more time. Fix: practice the method until it is fast, and use the guess rule.
 
-After a few weeks the pattern tells you what to do. Mostly concept misses mean study more. Mostly careless misses mean slow down and write more.`,
-        `Xatolar siz yaratadigan eng qimmatli ma’lumot. Har bir xato **Takrorlash**ga tushadi va **1, 3 va 7 kundan** keyin qaytadi; uch marta to‘g‘ri yechsangiz, u o‘chadi.
+Then you write one line: **"Next time I will…"**. Keep it concrete, like "write the equation before I compute". Every line you write is collected under **My rules** in Review; read them before a timed set.
 
-Savolda xato qilsangiz, to‘rtta sababdan qaysi biri bo‘lganini aniqlang:
+**Then 3 new questions on the same idea.** Official Guide questions come first (you solve them in the book and enter your letter), and course questions fill the gaps. Get **2 of 3** right and the idea is fixed for today; otherwise 3 more follow.
+
+**Then spaced checks.** The idea comes back as one question after **1, 3 and 7 days**, mixed with other topics. A miss on the way starts the fix again. The **Practice** page has a question bank for every lesson, official questions first, and Review shows every idea you are fixing and when it comes back.
+
+After a few weeks the Error log shows a pattern. Mostly concept or setup misses mean study more. Mostly arithmetic or misread misses mean slow down and write more.`,
+        `Xatolar siz yaratadigan eng qimmatli ma’lumot. Aynan shu savolning to‘g‘ri javobini yana ko‘rish kam narsa o‘rgatadi: usulni emas, javobni eslab qolasiz. Shuning uchun Quant Desk xato ortidagi **g‘oyani** **yangi savollar** bilan tuzatadi.
+
+**Xatodan so‘ng darhol, yechimdan oldin** sababini tanlaysiz:
 - **Tushuncha (concept)**: qoida yoki usulni bilmagansiz. Tuzatish: dars qismini qayta o‘qing va Claude’dan «nega»ni so‘rang.
-- **E’tiborsizlik (careless)**: bilgansiz, lekin hisob yoki ishorada adashgansiz. Tuzatish: har bir qadamni yozing va oxirgi qatorni tekshiring.
-- **Vaqt (timing)**: ko‘proq vaqt bo‘lsa yechgan bo‘lardingiz. Tuzatish: usulni tez bo‘lguncha mashq qiling va taxmin qoidasidan foydalaning.
+- **Tuzish (setup)**: qoidani bilgansiz, lekin so‘zlarni noto‘g‘ri tenglamaga aylantirgansiz yoki noto‘g‘ri usul tanlagansiz. Tuzatish: hisobdan oldin x nimani bildirishini va bitta tenglamani yozing.
+- **Hisob (arithmetic)**: usul to‘g‘ri, lekin ishora, kasr yoki ko‘chirishda adashgansiz. Tuzatish: har bir qadamni yozing va oxirgi qatorni tekshiring.
 - **Noto‘g‘ri o‘qish (misread)**: boshqa savolga javob bergansiz, masalan x + 1 o‘rniga x. Tuzatish: javob tanlashdan oldin savolning oxirgi gapini qayta o‘qing.
+- **Vaqt (time)**: ko‘proq vaqt bo‘lsa yechgan bo‘lardingiz. Tuzatish: usulni tez bo‘lguncha mashq qiling va taxmin qoidasidan foydalaning.
 
-Bir necha haftadan keyin qolip nima qilish kerakligini ko‘rsatadi. Ko‘pincha tushuncha xatolari bo‘lsa — ko‘proq o‘qing. Ko‘pincha e’tiborsizlik bo‘lsa — sekinlashing va ko‘proq yozing.`,
-        `Ошибки — самые ценные данные, которые вы создаёте. Каждая ошибка попадает в **Повторение** и возвращается через **1, 3 и 7 дней**; три верных решения подряд её закрывают.
+Keyin bitta qator yozasiz: **«Keyingi safar men…»**. Aniq yozing, masalan «hisoblashdan oldin tenglamani yozaman». Har bir qatoringiz Takrorlashdagi **Mening qoidalarim** bo‘limida to‘planadi; vaqtli to‘plamdan oldin ularni o‘qing.
 
-Ошибившись, определите, что из четырёх произошло:
+**Keyin shu g‘oya bo‘yicha 3 ta yangi savol.** Avval Official Guide savollari keladi (ularni kitobda yechib, harfni kiritasiz), bo‘sh joylarni kurs savollari to‘ldiradi. **3 tadan 2 tasi** to‘g‘ri bo‘lsa, g‘oya bugun uchun tuzatildi; aks holda yana 3 ta keladi.
+
+**Keyin oraliqli tekshiruvlar.** G‘oya **1, 3 va 7 kundan** keyin bitta savol bo‘lib, boshqa mavzular bilan aralash qaytadi. Yo‘lda xato qilsangiz, tuzatish qaytadan boshlanadi. **Mashq** sahifasida har bir dars uchun savollar banki bor (avval rasmiy savollar), Takrorlash esa tuzatilayotgan har bir g‘oyani va u qachon qaytishini ko‘rsatadi.
+
+Bir necha haftadan keyin Xatolar jurnali qolipni ko‘rsatadi. Ko‘pincha tushuncha yoki tuzish xatolari bo‘lsa — ko‘proq o‘qing. Ko‘pincha hisob yoki noto‘g‘ri o‘qish bo‘lsa — sekinlashing va ko‘proq yozing.`,
+        `Ошибки — самые ценные данные, которые вы создаёте. Снова увидеть верный ответ на тот же вопрос мало что даёт: вы запоминаете ответ, а не метод. Поэтому Quant Desk исправляет **идею** за ошибкой с помощью **новых вопросов**.
+
+**Сразу после ошибки, до решения**, вы выбираете причину:
 - **Понятие (concept)**: вы не знали правило или метод. Что делать: перечитать раздел урока и спросить Claude «почему».
-- **Невнимательность (careless)**: знали, но ошиблись в счёте или знаке. Что делать: записывать каждый шаг и проверять последнюю строку.
-- **Время (timing)**: решили бы, будь больше времени. Что делать: тренировать метод до скорости и пользоваться правилом угадывания.
+- **Постановка (setup)**: правило знали, но перевели условие в неверное уравнение или выбрали не тот метод. Что делать: до любых вычислений записать, что обозначает x, и одно уравнение.
+- **Счёт (arithmetic)**: метод верный, но ошибка в знаке, дроби или переносе. Что делать: записывать каждый шаг и проверять последнюю строку.
 - **Неверное прочтение (misread)**: ответили на другой вопрос, например x вместо x + 1. Что делать: перед выбором перечитать последнее предложение вопроса.
+- **Время (time)**: решили бы, будь больше времени. Что делать: тренировать метод до скорости и пользоваться правилом угадывания.
 
-Через несколько недель картина подскажет, что делать. Больше ошибок понятия — больше учить. Больше невнимательности — замедлиться и больше записывать.`),
+Затем пишете одну строку: **«В следующий раз я…»**. Конкретно, например «запишу уравнение до вычислений». Все ваши строки собираются в разделе **Мои правила** в «Повторении»; перечитывайте их перед сетом на время.
+
+**Затем 3 новых вопроса на ту же идею.** Сначала идут вопросы Official Guide (решаете в книге и вводите букву), пробелы заполняют вопросы курса. **2 из 3** верно — идея исправлена на сегодня; иначе будут ещё 3.
+
+**Затем проверки с интервалами.** Идея возвращается одним вопросом через **1, 3 и 7 дней**, вперемешку с другими темами. Ошибка по пути запускает исправление заново. На странице **Практика** есть банк вопросов для каждого урока (сначала официальные), а «Повторение» показывает каждую идею, которую вы исправляете, и когда она вернётся.
+
+Через несколько недель журнал ошибок покажет картину. Больше ошибок понятия или постановки — больше учить. Больше ошибок счёта или прочтения — замедлиться и больше записывать.`),
     },
     {
       h: T('6. Timing and the guess rule', '6. Vaqt va taxmin qoidasi', '6. Время и правило угадывания'),

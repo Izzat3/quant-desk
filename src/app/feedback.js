@@ -7,7 +7,8 @@ import { t, L, getLang, fmtDate, fmtDateTime } from './i18n.js';
 import { esc, icon, pct, hours, LETTERS, toast, copyText, dayKey } from './util.js';
 import { md, snip } from './md.js';
 import { ask, claudeState, errorText, langLine, toClaude, opensChat } from './claude.js';
-import { personMetrics, eventsOf, reviewQueue, cardsDue, studyByWeek, streakDays, timeOf, ctxKind } from './metrics.js';
+import { personMetrics, eventsOf, cardsDue, studyByWeek, streakDays, timeOf, ctxKind } from './metrics.js';
+import { repairQueue, ideaLabel } from './repair.js';
 import { courseProgress, masteryLevel, LEVELS, unitSetBest, qState } from './progress.js';
 
 const DAY = 864e5;
@@ -72,6 +73,8 @@ function answerLine(e) {
   const parts = [`${new Date(e.ts).toISOString().slice(0, 10)}`, where, tp, q?.d || e.d || '', e.ok ? 'RIGHT' : 'WRONG', e.ms ? `${Math.round(e.ms / 1000)}s` : ''];
   if (!e.ok && q && typeof e.c === 'number' && typeof q.a === 'number') parts.push(`chose ${LETTERS[e.c]}, correct ${LETTERS[q.a]}`);
   if (!e.ok) parts.push(`reason: ${e.et || 'not given'}`);
+  if (!e.ok && e.nt) parts.push(`next time: ${e.nt}`);
+  if (e.s === 'fix' || e.s === 'rev') parts.push(e.s === 'fix' ? 'repair question' : 'spaced review');
   const tx = qText(q);
   return `- ${parts.filter(Boolean).join(' | ')}${tx ? ` | "${tx}"` : ''}`;
 }
@@ -89,7 +92,8 @@ export function activityDigest(pid = S.pid) {
   const units = C.units.filter((u) => u.lessons.some((id) => C.lessons[id])).map((u) => { const b = unitSetBest(ev, u.id); return `Unit ${u.id}: ${P.units[u.id].done}/${P.units[u.id].ready} lessons mastered, timed set best ${b ? `${b.ok}/${b.n}` : 'not tried'}`; }).join('\n');
   const misses = ev.filter((e) => e.q && !e.ok && e.s !== 'card' && e.s !== 'video' && e.s !== 'book').slice(-15).map(answerLine).join('\n');
   const mocks = (S.state[pid]?.mocks || []).map((x) => `${x.date}: Quant ${x.quant}${x.total ? `, total ${x.total}` : ''}`).join('; ') || 'none yet';
-  const rq = reviewQueue(pid);
+  const rq = repairQueue(pid);
+  const rules = Object.values(rq.st).filter((s) => s.note).sort((a, b) => b.noteTs - a.noteTs).slice(0, 8).map((s) => `${ideaLabel(s.idea)}: next time I will ${s.note}`).join('\n- ');
   return `Student: ${name(pid)}. Goal: GMAT Focus Quant 85+. First attempt about 6 February 2027 (${Math.max(0, Math.ceil((EXAM - Date.now()) / DAY))} days left), deadline 1 March 2027. Today: ${new Date().toDateString()}.
 Course: Quant Desk, Units 0-4 ready (25 lessons, each: free video, notes, 6-question check quiz with 70% to master, 24 practice questions, official book questions, formula cards). Units 5-8 are not ready yet.
 
@@ -116,8 +120,9 @@ TIMING
 - Median time per question ${m.median ? Math.round(m.median / 1000) + ' s' : '-'} (exam pace about 128 s); rushed wrong answers (under 30 s) ${m.rushed} of ${m.timedN}; stuck over 3:30 ${m.stuck}
 
 ERRORS AND REVIEW
-- Error reasons the student picked: concept ${m.errTypes.concept}, careless ${m.errTypes.careless}, timing ${m.errTypes.timing}, misread ${m.errTypes.misread}, not given ${m.errTypes.none}
-- Missed questions due for review now: ${rq.due.length}; misses fixed within 7 days: ${m.discipline == null ? '-' : Math.round(m.discipline * 100) + '%'} (${m.fixed}/${m.eligible}); formula cards due: ${cardsDue(pid).length}
+- Error reasons the student picked: concept ${m.errTypes.concept}, setup ${m.errTypes.setup}, arithmetic ${m.errTypes.arithmetic}, misread ${m.errTypes.misread}, time ${m.errTypes.time}, not given ${m.errTypes.none}
+- Mistake repair: after a miss the student answers 3 new questions on the same idea (2 of 3 right fixes it), then one question after 1, 3 and 7 days. Ideas still to fix: ${rq.fix.length ? rq.fix.map((s) => ideaLabel(s.idea)).join('; ') : 'none'}; spaced reviews due now: ${rq.due.length}; misses fixed within 7 days: ${m.discipline == null ? '-' : Math.round(m.discipline * 100) + '%'} (${m.fixed}/${m.eligible}); formula cards due: ${cardsDue(pid).length}
+- The student's own "next time I will" lines:${rules ? '\n- ' + rules : ' none yet'}
 - Warning flags from the app: ${m.flags.map((f) => f.k).join(', ') || 'none'}
 - Official Practice Exams: ${mocks}
 

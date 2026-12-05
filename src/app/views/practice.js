@@ -1,30 +1,16 @@
 import { S, addEvent, myState } from '../store.js';
-import { C, bookLabel, sourceTitle, sourceShort } from '../course.js';
+import { C, bookLabel, sourceTitle, sourceShort, lessonNum } from '../course.js';
 import { t, L, fmtDate } from '../i18n.js';
 import { esc, icon, $, $$, shuffle, seeded, weekKey, pct, uid, LETTERS, copyText, toast, dayKey, msShort } from '../util.js';
 import { md, mdi, plain, snip } from '../md.js';
 import { go, render, people } from '../main.js';
-import { eventsOf, reviewQueue, cardsDue, personMetrics, weakestTopics, openedLessons, lessonStats } from '../metrics.js';
+import { eventsOf, cardsDue, personMetrics, weakestTopics, openedLessons, lessonStats } from '../metrics.js';
+import { repairQueue, ideaOf, ideaLabel, ideaHref, poolOf, officialLesson, fixItems, reviewItems, useBooks, setUseBooks, ERR_TYPES, ERR_LABEL, errKey, GAPS } from '../repair.js';
 import { startRun, getRun, runnerView, clearRun } from './runner.js';
 import { claudeState, ask, errorText, LANG_NAME } from '../claude.js';
 import { getLang } from '../i18n.js';
 
 const TARGET = 128000;
-function seenSet() { const s = new Set(); for (const e of eventsOf(S.pid)) if (e.q) s.add(e.q); return s; }
-function poolFor(lids, diff) {
-  const out = [];
-  for (const lid of lids) {
-    const Ls = C.lessons[lid]; if (!Ls) continue;
-    for (const qid of [...(Ls.prac || []), ...(Ls.quiz || [])]) { const q = C.questions[qid]; if (q && (!diff || diff === 'all' || q.d === diff)) out.push(qid); }
-  }
-  return out;
-}
-function pick(pool, n, rnd = Math.random) {
-  const seen = seenSet();
-  const fresh = shuffle(pool.filter((q) => !seen.has(q)), rnd);
-  const old = shuffle(pool.filter((q) => seen.has(q)), rnd);
-  return [...fresh, ...old].slice(0, n);
-}
 export function groupSetItems(week = weekKey()) {
   const rnd = seeded('group-' + week);
   const pool = C.order.flatMap((lid) => C.lessons[lid].prac || []).filter((q) => C.questions[q]);
@@ -32,57 +18,144 @@ export function groupSetItems(week = weekKey()) {
 }
 
 let aiBusy = false;
+
+/* ---------- question banks: official questions from the books first, course questions marked ---------- */
+const DIFF = { e: 'Easy', m: 'Medium', h: 'Hard' };
+const STATE_LABEL = { new: 'Not tried', ok: 'Right on the first try', fix: 'Fixed on a retry', no: 'Wrong: try again' };
+const RANK = { e: 0, m: 1, h: 2 };
+// topics with official questions that no lesson covers yet (Units 5 to 7)
+function laterTopics() {
+  const out = [];
+  for (const tag of Object.keys(C.topics)) {
+    const off = poolOf('t:' + tag).off.filter((q) => !officialLesson(q));
+    if (off.length >= 3) out.push({ tag, n: off.length });
+  }
+  return out.sort((a, b) => b.n - a.n);
+}
+// a bank: a lesson (its book list and its practice questions) or a later topic ('t-<tag>')
+function bankOf(id) {
+  if (id && id.startsWith('t-')) {
+    const tag = id.slice(2); if (!C.topics[tag]) return null;
+    const p = poolOf('t:' + tag);
+    return { id, idea: 't:' + tag, title: L(C.topics[tag]), num: '', off: p.off.filter((q) => !officialLesson(q)), course: p.course, lid: null };
+  }
+  const Ls = C.lessons[id]; if (!Ls) return null;
+  const off = [];
+  for (const b of Ls.book || []) if (C.sources[b.src]?.keyed) for (const n of b.n) if (C.questions[`${b.src}-${n}`]) off.push(`${b.src}-${n}`);
+  const idea = ideaOf((Ls.prac || [])[0]) === id ? id : null;
+  return { id, idea, title: L(Ls.title), num: lessonNum(id), off, course: (Ls.prac || []).filter((q) => C.questions[q]), lid: id };
+}
+function stateOf(att, qid) { const a = att.get(qid); return !a ? 'new' : a.ok ? (a.first ? 'ok' : 'fix') : 'no'; }
+// first and latest try per question
+function attemptsFull(pid) {
+  const m = new Map();
+  for (const e of eventsOf(pid)) {
+    if (!e.q || e.s === 'ai' || e.s === 'card' || e.s === 'video') continue;
+    const a = m.get(e.q);
+    if (!a) m.set(e.q, { first: !!e.ok, ok: !!e.ok, ts: e.ts }); else { a.ok = !!e.ok; a.ts = e.ts; }
+  }
+  return m;
+}
+function ideaChip(s) {
+  if (!s || !s.phase) return '';
+  if (s.phase === 'repair') return `<span class="chip bad">${t('to fix')}</span>`;
+  if (s.phase === 'spaced') return s.dueAt <= Date.now() ? `<span class="chip acc">${t('review due')}</span>` : `<span class="chip">${t('review {d}', { d: fmtDate(s.dueAt) })}</span>`;
+  if (s.phase === 'clear') return `<span class="chip good">${t('clear')}</span>`;
+  return '';
+}
+function booksSwitch() {
+  const on = useBooks();
+  return `<label class="bookswitch"><input type="checkbox" data-books ${on ? 'checked' : ''}><span>${t('My books are with me')}</span><small>${on ? t('Official questions first') : t('Course questions only')}</small></label>`;
+}
+// the fix and review card used on Practice and Review
+function repairCard(rq) {
+  const nFix = rq.fix.length, nDue = rq.due.length;
+  const names = (arr) => arr.slice(0, 4).map((s) => `<a class="chip link" href="${ideaHref(s.idea)}">${esc(ideaLabel(s.idea))}</a>`).join('') + (arr.length > 4 ? `<span class="chip">+${arr.length - 4}</span>` : '');
+  return `<section class="card repcard">
+    <div class="repcol">
+      <span class="label">${icon('repeat')}${t('Fix your mistakes')}</span>
+      <b class="big">${nFix}</b><span class="muted">${nFix === 1 ? t('idea to fix') : t('ideas to fix')}</span>
+      <p>${nFix ? t('3 new questions on each idea. Get 2 of 3 right and it comes back after 1, 3 and 7 days.') : t('Nothing to fix. A miss anywhere lands here, with new questions on the same idea.')}</p>
+      ${nFix ? `<div class="chips">${names(rq.fix)}</div><div class="btns"><button class="btn pri" data-act="fixall">${t('Fix now')}</button></div>` : ''}
+    </div>
+    <div class="repcol">
+      <span class="label">${icon('clock')}${t('Spaced review')}</span>
+      <b class="big">${nDue}</b><span class="muted">${nDue === 1 ? t('idea due today') : t('ideas due today')}</span>
+      <p>${nDue ? t('One new question per idea, topics mixed.') : rq.later.length ? t('Next review: {d}.', { d: fmtDate(rq.later[0].dueAt) }) : t('Fixed ideas come back here after 1, 3 and 7 days.')}</p>
+      ${nDue ? `<div class="chips">${names(rq.due)}</div><div class="btns"><button class="btn pri" data-act="revall">${t('Start review')}</button></div>` : ''}
+    </div>
+    <div class="repcol narrowcol">${booksSwitch()}<p class="note">${t('Official questions open in your book: you solve on paper and tap your letter, and the site checks it against the answer key.')}</p></div>
+  </section>`;
+}
+export function startFix(states, extra = {}) {
+  const items = fixItems(S.pid, states);
+  if (!items.length) { toast(t('No new questions left on these ideas.')); return; }
+  startRun({ kind: 'fix', title: t('Fix my mistakes'), sub: states.length === 1 ? ideaLabel(states[0].idea) : t('{n} ideas', { n: states.length }), items, feedback: 'now', ...extra });
+}
+export function startReview(states, extra = {}) {
+  const items = reviewItems(S.pid, states.slice(0, 20));
+  if (!items.length) { toast(t('No questions left for these ideas.')); return; }
+  startRun({ kind: 'rev', title: t('Spaced review'), sub: t('{n} ideas, topics mixed', { n: items.length }), items, feedback: 'now', back: '#review', ...extra });
+}
+// shared clicks: books switch, fix all, review all
+function onRepairClick(e, rq) {
+  const a = e.target.closest('[data-act]'); if (!a) return false;
+  if (a.dataset.act === 'fixall') { startFix(rq.fix.slice(0, 6)); return true; }
+  if (a.dataset.act === 'revall') { startReview(rq.due); return true; }
+  return false;
+}
+function onBooksChange(e) { if (e.target.matches('[data-books]')) { setUseBooks(e.target.checked); render(); return true; } return false; }
+
 export function practice() {
   const r = getRun();
-  const opened = openedLessons(S.pid);
-  const lids = C.order;
-  const sel = new Set((myState().pracSel || []).filter((x) => C.lessons[x]));
-  if (!sel.size) lids.filter((l) => opened.has(l)).forEach((l) => sel.add(l));
-  if (!sel.size && lids[0]) sel.add(lids[0]);
-  const rq = reviewQueue(S.pid);
+  const rq = repairQueue(S.pid);
+  const att = attemptsFull(S.pid);
   const wk = weekKey();
   const didSet = eventsOf(S.pid).some((e) => e.wk === wk);
   const m = personMetrics(S.pid, 'all');
   const weak = weakestTopics(m)[0];
   const cs = claudeState();
-  const lessonPick = C.units.filter((u) => u.lessons.some((id) => C.lessons[id])).map((u) => `<div style="margin-bottom:8px"><div class="small muted" style="margin-bottom:6px">${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</div><div class="pick-list">${u.lessons.filter((id) => C.lessons[id]).map((id) => `<label><input type="checkbox" name="pl" value="${id}" ${sel.has(id) ? 'checked' : ''}>${u.id}.${C.lessons[id].n} ${esc(L(C.lessons[id].title))}</label>`).join('')}</div></div>`).join('');
+  const bar = (ids) => { const n = ids.length || 1; let ok = 0, no = 0; for (const q of ids) { const s = stateOf(att, q); if (s === 'ok' || s === 'fix') ok++; else if (s === 'no') no++; } return { ok, no, html: `<span class="stack-bar" aria-hidden="true"><i class="g" style="width:${(ok / n) * 100}%"></i><i class="r" style="width:${(no / n) * 100}%"></i></span>` }; };
+  const row = (b) => {
+    const all = [...b.off, ...b.course]; const x = bar(all);
+    return `<a class="bankrow" href="#bank-${b.id}">
+      <span class="bk-n">${esc(b.num)}</span>
+      <span class="bk-t"><b>${esc(b.title)}</b><small>${b.off.length ? `<span class="offn">${t('{n} official', { n: b.off.length })}</span>` : `<span class="muted">${t('no official questions')}</span>`} · ${t('{n} course', { n: b.course.length })}</small></span>
+      <span class="bk-bar">${x.html}<small>${t('{a} of {b} solved', { a: x.ok, b: all.length })}</small></span>
+      <span class="bk-st">${b.idea ? ideaChip(rq.st[b.idea]) : ''}</span>${icon('chevR')}</a>`;
+  };
+  const units = C.units.filter((u) => u.lessons.some((id) => C.lessons[id])).map((u) => `<div class="bankunit"><div class="label">${t('Unit {u}', { u: u.id })} · ${esc(L(u.title))}</div>${u.lessons.filter((id) => C.lessons[id]).map((id) => row(bankOf(id))).join('')}</div>`).join('');
+  const later = laterTopics();
+  const offTotal = Object.values(C.questions).filter((q) => q.book && !q.geo).length;
   const html = `<div class="page">
-    <div class="head"><div><h1>${t('Practice')}</h1><p>${t('Original GMAT-style questions from the course, real Official Guide questions from your book, and Claude drills for your weak spots. The exam gives you about 2:08 per question.')}</p></div></div>
+    <div class="head"><div><h1>${t('Practice')}</h1><p>${t('Official questions from your books come first: {n} of them, without geometry. The course’s own questions fill the gaps and are marked “Course question”.', { n: offTotal })}</p></div></div>
     ${r && !r.done ? `<div class="notice info" style="margin-bottom:18px">${icon('play')}<div><b>${esc(r.title)}</b> · ${t('Question {a} of {b}', { a: r.idx + 1, b: r.items.length })}. <a href="${r.kind === 'quiz' ? '#q-' + r.lid : '#run'}">${t('Continue this set')}</a></div></div>` : ''}
+    ${repairCard(rq)}
+    <section class="card pad banks">
+      <div class="chd"><div><h3>${icon('layers')}${t('Question bank by lesson')}</h3><div class="sub">${t('Open a lesson to see every official and course question on it, what you solved and what is left.')}</div></div></div>
+      ${units}
+      ${later.length ? `<div class="bankunit"><div class="label">${t('Coming in Units 5 to 7: official questions only')}</div>${later.map((x) => row(bankOf('t-' + x.tag))).join('')}</div>` : ''}
+    </section>
+    <h2 class="sech">${t('More ways to practice')}</h2>
     <div class="modes">
       <section class="card mode">
-        <h3>${icon('target')}${t('Topic practice')}</h3>
-        <p>${t('Pick lessons and a difficulty. You see the explanation right after each answer.')}</p>
-        <div id="lpick">${lessonPick}</div>
-        <div class="opts">
-          <label class="hide" for="pdiff">${t('Difficulty')}</label><select class="input" id="pdiff"><option value="all">${t('All levels')}</option><option value="e">${t('Easy')}</option><option value="m">${t('Medium')}</option><option value="h">${t('Hard')}</option></select>
-          <label class="hide" for="pnum">${t('Questions')}</label><select class="input" id="pnum"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select>
-          <button class="btn pri" data-act="topic">${t('Start')}</button>
-        </div>
-      </section>
-      <section class="card mode">
         <h3>${icon('clock')}${t('Timed set, exam mode')}</h3>
-        <p>${t('Mixed questions from the lessons you selected, 2:08 each on average, checked only at the end, like the real section.')}</p>
+        <p>${t('Mixed questions from the lessons you opened, official ones first, 2:08 each on average, checked only at the end, like the real section.')}</p>
         <div class="opts"><button class="btn pri" data-act="timed" data-n="10">${t('10 questions, 21 min')}</button><button class="btn" data-act="timed" data-n="21">${t('21 questions, 45 min')}</button></div>
       </section>
       <section class="card mode">
         <h3>${icon('users')}${t('Weekly group set')}</h3>
-        <p>${t('The same 21 questions for all of you this week, 45 minutes, exam mode. Your first try goes on the dashboard next to the others.')}</p>
+        <p>${t('The same 21 course questions for all of you this week, 45 minutes, exam mode. Your first try goes on the dashboard next to the others.')}</p>
         <div class="opts">${didSet ? `<span class="chip good">${icon('check')}${t('Done this week')}</span><a class="btn" href="#dash">${t('Compare on the dashboard')}</a>` : `<button class="btn pri" data-act="group">${t('Start the group set')}</button>`}</div>
       </section>
       <section class="card mode">
-        <h3>${icon('book')}${t('Official Guide 2022 log')}</h3>
-        <p>${t('Solve real questions in your book. Enter your letter here: the app checks it against the answer key, times you and adds misses to review.')}</p>
+        <h3>${icon('book')}${t('Official Guide log')}</h3>
+        <p>${t('Every official question in one grid, by topic. Enter your letter here: the app checks it against the answer key, times you and sends misses to repair.')}</p>
         <div class="opts"><a class="btn pri" href="#og">${t('Open the log')}</a></div>
       </section>
       <section class="card mode">
-        <h3>${icon('repeat')}${t('Review your misses')}</h3>
-        <p>${rq.due.length ? t('{n} questions are due today. Missed questions return after 1, 3 and 7 days until you get them right.', { n: rq.due.length }) : t('Nothing is due right now. Missed questions return after 1, 3 and 7 days until you get them right.')}</p>
-        <div class="opts"><a class="btn ${rq.due.length ? 'pri' : ''}" href="#review">${t('Open review')}</a></div>
-      </section>
-      <section class="card mode">
         <h3>${icon('spark')}${t('Claude drill on your weakest topic')}</h3>
-        <p>${weak ? t('Your weakest topic so far: {topic} ({p} first try). Claude writes 5 fresh questions on it.', { topic: esc(L(C.topics[weak.tag])), p: pct(weak.r) }) : t('After about 15 answers the app knows your weakest topic. Until then, pick a lesson above and Claude writes questions on it.')}</p>
+        <p>${weak ? t('Your weakest topic so far: {topic} ({p} first try). Claude writes 5 fresh questions on it.', { topic: esc(L(C.topics[weak.tag])), p: pct(weak.r) }) : t('After about 15 answers the app knows your weakest topic.')}</p>
         <p class="note">${t('AI practice is not official and can contain mistakes, so it never counts toward the Performance rank.')}</p>
         <div class="opts">${cs === 'ready' ? `<button class="btn pri" data-act="ai" ${aiBusy ? 'disabled' : ''}>${aiBusy ? t('Writing questions…') : t('Write 5 questions')}</button>` : `<span class="note">${t('Available in the online hub, where Claude runs on your own account.')}</span>`}</div>
         <div id="aimsg" class="note"></div>
@@ -92,26 +165,128 @@ export function practice() {
   return {
     title: t('Practice'), ctx: 'P', html,
     mount(root) {
-      const chosen = () => $$('input[name="pl"]:checked', root).map((i) => i.value);
-      root.querySelector('#main').addEventListener('change', (e) => { if (e.target.name === 'pl') import('../store.js').then(({ patchState }) => patchState({ pracSel: chosen() }, 3000)); });
-      root.querySelector('#main').addEventListener('click', async (e) => {
+      const main = root.querySelector('#main');
+      main.addEventListener('change', (e) => { onBooksChange(e); });
+      main.addEventListener('click', async (e) => {
+        if (onRepairClick(e, rq)) return;
         const a = e.target.closest('[data-act]'); if (!a) return;
         const act = a.dataset.act;
-        if (act === 'topic') {
-          const ls = chosen(); if (!ls.length) { toast(t('Choose at least one lesson.')); return; }
-          const items = pick(poolFor(ls, $('#pdiff').value), +$('#pnum').value).map((qid) => ({ qid }));
-          if (!items.length) { toast(t('No questions match. Try all levels.')); return; }
-          startRun({ kind: 'prac', title: t('Topic practice'), sub: ls.length === 1 ? L(C.lessons[ls[0]].title) : t('{n} lessons', { n: ls.length }), items, feedback: 'now' });
-        } else if (act === 'timed') {
-          const n = +a.dataset.n; const ls = chosen().length ? chosen() : C.order;
-          const items = pick(poolFor(ls, 'all'), n).map((qid) => ({ qid }));
+        if (act === 'timed') {
+          const n = +a.dataset.n; const opened = openedLessons(S.pid); const ls = C.order.filter((l) => opened.has(l));
+          const items = timedItems(ls.length ? ls : C.order, n);
           startRun({ kind: 'timed', title: t('Timed set'), sub: t('{n} questions in {m} min', { n: items.length, m: n === 21 ? 45 : Math.round((items.length * TARGET) / 60000) }), items, feedback: 'end', limitMs: n === 21 ? 45 * 60000 : items.length * TARGET });
         } else if (act === 'group') {
           const wk = weekKey(); const items = groupSetItems(wk).map((qid) => ({ qid }));
           startRun({ kind: 'set', title: t('Weekly group set'), sub: wk, items, feedback: 'end', limitMs: Math.round(45 * 60000 * (items.length / 21)), week: wk, back: '#dash' });
         } else if (act === 'ai') {
-          aiDrill(weak?.tag || null, chosen()[0] || C.order[0], a);
+          aiDrill(weak?.tag || null, C.order[0], a);
         }
+      });
+    },
+  };
+}
+// a timed set: official questions not tried yet first (when the books are at hand), then course ones, mixed
+function timedItems(lids, n) {
+  const att = attemptsFull(S.pid);
+  const off = [], course = [];
+  for (const lid of lids) { const b = bankOf(lid); if (!b) continue; off.push(...b.off); course.push(...b.course); }
+  const fresh = (ids) => shuffle(ids.filter((q) => !att.has(q)));
+  const old = shuffle([...(useBooks() ? off : []), ...course].filter((q) => att.has(q)));
+  const pickN = [...(useBooks() ? fresh(off) : []), ...fresh(course), ...old].slice(0, n);
+  return shuffle(pickN).map((qid) => ({ qid }));
+}
+
+/* ---------- one bank: #bank-<lesson> or #bank-t-<topic> ---------- */
+const bankFilter = {};
+const FILTERS = [['all', 'All'], ['e', 'Easy'], ['m', 'Medium'], ['h', 'Hard'], ['new', 'Not tried'], ['no', 'Wrong']];
+const passes = (f, x) => f === 'all' || (f === 'new' ? x.s === 'new' : f === 'no' ? x.s === 'no' : x.d === f);
+function tileHtml(x, attrs, num, lab) {
+  return `<button type="button" class="tile ${x.s}" ${attrs} aria-label="${esc(lab)}" title="${esc(lab)}"><span class="num">${num}</span>${x.d ? `<span class="dl ${x.d}" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}</button>`;
+}
+export function bank(param) {
+  const b = bankOf(param);
+  if (!b) return { html: `<div class="page"><div class="empty"><b>${t('This question bank does not exist.')}</b><a href="#practice">${t('Go to Practice')}</a></div></div>` };
+  const att = attemptsFull(S.pid);
+  const rq = repairQueue(S.pid);
+  const st = b.idea ? rq.st[b.idea] : null;
+  const books = useBooks();
+  const off = b.off.map((qid) => ({ qid, q: C.questions[qid], s: stateOf(att, qid), d: C.questions[qid].d }));
+  const course = b.course.map((qid, i) => ({ qid, i, s: stateOf(att, qid), d: C.questions[qid].d }));
+  const solvedN = (arr) => arr.filter((x) => x.s === 'ok' || x.s === 'fix').length;
+  const f = bankFilter[b.id] || 'all';
+  const vis = course.filter((x) => passes(f, x));
+  const groups = {};
+  for (const x of off) (groups[x.q.book] ||= []).push(x);
+  const status = !st || !st.phase ? '' : st.phase === 'repair'
+    ? `<div class="notice bad">${icon('repeat')}<div><b>${t('To fix: you missed this idea on {d}.', { d: fmtDate(st.since) })}</b>${st.note ? ` ${t('Your line: next time I will {x}', { x: esc(st.note) })}.` : ''}</div></div>`
+    : st.phase === 'spaced' ? `<div class="notice info">${icon('clock')}<div>${st.dueAt <= Date.now() ? `<b>${t('Review due today.')}</b>` : t('Fixed. Next review on {d}.', { d: fmtDate(st.dueAt) })}</div></div>`
+      : `<div class="notice ok">${icon('check')}<div>${t('Clear: you got this idea right after 1, 3 and 7 days.')}</div></div>`;
+  const offHtml = off.length ? Object.entries(groups).map(([src, arr]) => `<div class="bookg">
+      <div class="bookg-h"><span class="bk-ic">${icon('book')}</span><div class="bk-t"><h3>${esc(sourceTitle(src))}</h3><p class="how">${esc(L(C.sources[src]?.where))}</p></div><span class="bk-c">${solvedN(arr)}/${arr.length}</span></div>
+      <div class="qgrid">${arr.map((x) => tileHtml(x, `data-oq="${esc(x.qid)}"`, x.q.n, `${sourceShort(src)} PS #${x.q.n}${x.q.page ? `, ${t('page {p}', { p: x.q.page })}` : ''}, ${t(DIFF[x.d] || 'Medium')}, ${t(STATE_LABEL[x.s])}`)).join('')}</div></div>`).join('')
+    : `<p class="note">${t('Your official books have no questions for this lesson, so its practice uses course questions.')}</p>`;
+  const count = (k) => course.filter((x) => passes(k, x)).length;
+  const courseHtml = course.length ? `<div class="filters" role="group" aria-label="${t('Filter questions')}">${FILTERS.map(([k, lab]) => `<button type="button" data-filter="${k}" class="fchip${f === k ? ' on' : ''}" aria-pressed="${f === k}">${t(lab)} <span>${count(k)}</span></button>`).join('')}</div>
+    ${vis.length ? `<div class="qgrid">${vis.map((x) => tileHtml(x, `data-cq="${x.i}"`, x.i + 1, `${t('Course question {n}', { n: x.i + 1 })}, ${t(DIFF[x.d] || 'Medium')}, ${t(STATE_LABEL[x.s])}`)).join('')}</div>` : `<p class="note bank-empty">${t('No questions match this filter.')}</p>`}` : `<p class="note">${t('No course questions on this topic yet.')}</p>`;
+  const html = `<div class="page">
+    <a class="runback" href="#practice">${icon('chevL')}${t('Practice')}</a>
+    <div class="head"><div><h1>${b.num ? `<span class="muted">${esc(b.num)}</span> ` : ''}${esc(b.title)}</h1><p>${t('{a} official questions from your books and {b} course questions.', { a: off.length, b: course.length })}</p></div>
+      ${b.lid ? `<a class="btn" href="#l-${b.lid}">${icon('read')}${t('Open the lesson')}</a>` : ''}</div>
+    ${status}
+    <section class="card pad bankact">
+      <div class="btns">
+        <button class="btn pri" data-act="b-next">${icon('play')}${t('Practice 10')}</button>
+        <button class="btn" data-act="b-timed">${icon('clock')}${t('Timed: 10 questions, 20 min')}</button>
+        ${st?.phase === 'repair' ? `<button class="btn" data-act="b-fix">${icon('repeat')}${t('Fix my mistakes here')}</button>` : ''}
+        ${st?.phase === 'spaced' && st.dueAt <= Date.now() ? `<button class="btn" data-act="b-rev">${icon('clock')}${t('Review now')}</button>` : ''}
+      </div>
+      ${booksSwitch()}
+      <p class="note">${books ? t('Practice 10 takes official questions you have not tried yet, then course questions.') : t('Course questions only, because your books are not with you.')}</p>
+    </section>
+    <section class="card pad">
+      <div class="chd"><div><h3>${icon('book')}${t('Official questions')} <span class="muted small">${solvedN(off)} / ${off.length}</span></h3><div class="sub">${t('Solve in the book, then tap your letter. Tap a number to start there.')}</div></div></div>
+      ${offHtml}
+    </section>
+    <section class="card pad" style="margin-top:20px">
+      <div class="chd"><div><h3>${icon('target')}${t('Course questions')} <span class="chip course">${t('not official')}</span> <span class="muted small">${solvedN(course)} / ${course.length}</span></h3><div class="sub">${t('Written for this course in GMAT style. They fill the gaps the books leave.')}</div></div></div>
+      ${courseHtml}
+      <div class="legend">
+        <span><i class="sw new"></i>${t('Not tried')}</span><span><i class="sw ok"></i>${t('Right on the first try')}</span><span><i class="sw fix"></i>${t('Fixed on a retry')}</span><span><i class="sw no"></i>${t('Wrong: try again')}</span>
+      </div>
+    </section>
+  </div>`;
+  const sub = `${b.num ? b.num + ' ' : ''}${b.title}`;
+  const back = `#bank-${b.id}`;
+  return {
+    title: b.title, ctx: 'P', html, keepScroll: true,
+    mount(root) {
+      const main = root.querySelector('#main');
+      main.addEventListener('change', (e) => { onBooksChange(e); });
+      main.addEventListener('click', (e) => {
+        const fl = e.target.closest('[data-filter]'); if (fl) { bankFilter[b.id] = fl.dataset.filter; render(); return; }
+        const oq = e.target.closest('[data-oq]');
+        if (oq) {
+          const x = off.find((y) => y.qid === oq.dataset.oq); const grp = groups[x.q.book];
+          const rest = grp.slice(grp.indexOf(x) + 1).filter((y) => y.s === 'new').slice(0, 4);
+          startRun({ kind: 'og', title: sourceTitle(x.q.book), sub, items: [x, ...rest].map((y) => ({ qid: y.qid })), back, lid: null });
+          return;
+        }
+        const cq = e.target.closest('[data-cq]');
+        if (cq) { const at = vis.findIndex((x) => x.i === +cq.dataset.cq); const set = vis.slice(at, at + 5); startRun({ kind: 'prac', title: t('Practice'), sub, items: set.map((x) => ({ qid: x.qid })), feedback: 'now', back }); return; }
+        const a = e.target.closest('[data-act]'); if (!a) return;
+        const act = a.dataset.act;
+        if (act === 'b-next') {
+          const fresh = [...(useBooks() ? off.filter((x) => x.s === 'new') : []), ...course.filter((x) => x.s === 'new').sort((x, y) => RANK[x.d] - RANK[y.d])];
+          const wrong = [...(useBooks() ? off : []), ...course].filter((x) => x.s === 'no');
+          const items = [...fresh, ...wrong].slice(0, 10).map((x) => ({ qid: x.qid }));
+          if (!items.length) { toast(t('You solved every question here. Try the timed set.')); return; }
+          startRun({ kind: 'prac', title: t('Practice'), sub, items, feedback: 'now', back });
+        } else if (act === 'b-timed') {
+          const pool = [...(useBooks() ? off : []), ...course];
+          const items = [...shuffle(pool.filter((x) => x.s === 'new')), ...shuffle(pool.filter((x) => x.s !== 'new'))].slice(0, 10);
+          startRun({ kind: 'timed', title: t('Timed practice'), sub: `${sub} · ${t('{n} questions in {m} min', { n: items.length, m: 20 })}`, items: shuffle(items).map((x) => ({ qid: x.qid })), feedback: 'end', limitMs: 20 * 60000, back });
+        } else if (act === 'b-fix' && st) startFix([st], { back });
+        else if (act === 'b-rev' && st) startReview([st], { back });
       });
     },
   };
@@ -199,26 +374,28 @@ export function og(param) {
   };
 }
 
-/* ---------- Review: due misses, cards, error log ---------- */
+/* ---------- Review: ideas to fix, spaced reviews, cards, your rules, error log ---------- */
 let cardState = null;
 export function review() {
-  const rq = reviewQueue(S.pid);
+  const rq = repairQueue(S.pid);
   const cards = cardsDue(S.pid);
   const ev = eventsOf(S.pid);
   const misses = ev.filter((e) => !e.ok && e.q && e.s !== 'card' && e.s !== 'ai' && e.s !== 'video' && e.s !== 'book').reverse().slice(0, 60);
-  const ql = (qid) => { const q = C.questions[qid]; if (!q || q.book) return bookLabel(qid, t); return `${L(C.lessons[q.lesson]?.title)} · ${snip(L(q.q), 72)}`; };
-  const fixedSet = new Set(); { const last = {}; for (const e of ev) if (e.q) last[e.q] = e.ok; for (const [k, v] of Object.entries(last)) if (v) fixedSet.add(k); }
+  const ql = (qid) => { const q = C.questions[qid]; if (!q || q.book) return bookLabel(qid, t); return snip(L(q.q), 72); };
   if (!cardState || cardState.day !== dayKey()) cardState = { day: dayKey(), i: 0, show: false };
   const card = cards[0];
+  // the student's own lines, newest first: one per idea
+  const rules = []; { const seenNt = new Set(); for (const e of [...ev].reverse()) { if (!e.nt) continue; const k = e.nt.trim().toLowerCase(); if (seenNt.has(k)) continue; seenNt.add(k); rules.push({ note: e.nt, idea: ideaOf(e.q), et: errKey(e.et) }); if (rules.length >= 40) break; } }
+  const errN = {}; for (const e of misses) { const k = errKey(e.et) || 'none'; errN[k] = (errN[k] || 0) + 1; }
+  const fixRow = (s) => `<div class="row"><span style="min-width:0"><a href="${ideaHref(s.idea)}">${esc(ideaLabel(s.idea))}</a><small class="muted" style="display:block">${t('missed {d}', { d: fmtDate(s.since) })}${s.et ? ' · ' + t(ERR_LABEL[s.et] || s.et) : ''}${s.rounds ? ' · ' + t('{n} rounds not passed yet', { n: s.rounds }) : ''}</small></span><button class="btn sm" data-fix1="${esc(s.idea)}">${t('Fix')}</button></div>`;
   const html = `<div class="page">
-    <div class="head"><div><h1>${t('Review')}</h1><p>${t('Every miss comes back after 1, 3 and 7 days. Getting it right three times in a row clears it. This is what turns mistakes into points.')}</p></div></div>
-    <div class="grid2">
+    <div class="head"><div><h1>${t('Review')}</h1><p>${t('A miss is fixed with new questions on the same idea, not the same question again. Then the idea comes back after 1, 3 and 7 days. A miss on the way starts it over.')}</p></div></div>
+    ${repairCard(rq)}
+    <div class="grid2" style="margin-top:20px">
       <section class="card pad">
-        <h3 style="font-size:17px;margin-bottom:6px">${t('Due today')}</h3>
-        ${rq.due.length ? `<p class="muted" style="margin-bottom:12px">${t('{n} questions. Official Guide questions open with your book.', { n: rq.due.length })}</p>
-          <div class="list" style="padding:0;margin-bottom:14px">${rq.due.slice(0, 8).map((x) => `<div class="row"><span style="min-width:0">${esc(ql(x.qid))}</span><span class="chip">${t('round {n} of 3', { n: x.stage + 1 })}</span></div>`).join('')}</div>
-          <button class="btn pri" data-act="rev">${t('Start review ({n})', { n: rq.due.length })}</button>`
-          : `<div class="empty" style="padding:16px 0"><b>${t('Nothing due')}</b>${rq.later.length ? t('Next review: {d}.', { d: fmtDate(rq.later[0].dueAt) }) : t('Misses from quizzes and practice will appear here.')}</div>`}
+        <h3 style="font-size:17px;margin-bottom:6px">${t('Ideas to fix')} <span class="muted small">${rq.fix.length || ''}</span></h3>
+        ${rq.fix.length ? `<div class="list" style="padding:0">${rq.fix.map(fixRow).join('')}</div>` : `<div class="empty" style="padding:16px 0"><b>${t('Nothing to fix')}</b>${t('When you miss a question, its idea shows up here.')}</div>`}
+        ${rq.later.length ? `<h4 class="minih">${t('Coming back later')}</h4><div class="list" style="padding:0">${rq.later.slice(0, 8).map((s) => `<div class="row"><span style="min-width:0">${esc(ideaLabel(s.idea))}</span><span class="chip">${t('day {d}', { d: GAPS[s.stage] })} · ${fmtDate(s.dueAt)}</span></div>`).join('')}</div>` : ''}
       </section>
       <section class="card pad" id="cards">
         <h3 style="font-size:17px;margin-bottom:6px">${t('Formula cards')} <span class="muted small">${cards.length ? t('{n} due', { n: cards.length }) : ''}</span></h3>
@@ -229,21 +406,30 @@ export function review() {
       </section>
     </div>
     <section class="card pad" style="margin-top:20px">
+      <h3 style="font-size:17px;margin-bottom:4px">${icon('flag')} ${t('My rules')}</h3>
+      <p class="muted" style="margin-bottom:10px">${t('Every "Next time I will…" line you wrote, newest first. Read them before a timed set.')}</p>
+      ${rules.length ? `<ul class="rules">${rules.map((s) => `<li><span>${esc(s.note)}</span><small>${esc(ideaLabel(s.idea))}${s.et ? ' · ' + t(ERR_LABEL[s.et] || s.et) : ''}</small></li>`).join('')}</ul>` : `<p class="note">${t('Your lines appear here after your first miss.')}</p>`}
+    </section>
+    <section class="card pad" style="margin-top:20px">
       <h3 style="font-size:17px;margin-bottom:10px">${t('Error log')}</h3>
-      ${misses.length ? `<div class="scroll-x"><table class="cmp" style="min-width:600px"><thead><tr><th>${t('Question')}</th><th>${t('When')}</th><th>${t('Time')}</th><th>${t('Why')}</th><th>${t('Status')}</th></tr></thead><tbody>
-      ${misses.map((e) => `<tr><td style="font-weight:400">${esc(ql(e.q))}</td><td>${fmtDate(e.ts)}</td><td>${msShort(e.ms || 0)}</td><td>${e.et ? t(e.et[0].toUpperCase() + e.et.slice(1)) : '<span class="muted">—</span>'}</td><td>${fixedSet.has(e.q) ? `<span class="chip good">${t('fixed')}</span>` : `<span class="chip bad">${t('open')}</span>`}</td></tr>`).join('')}
-      </tbody></table></div>` : `<div class="empty"><b>${t('No misses yet')}</b>${t('When you miss a question, pick why: concept, careless, timing or misread. The pattern tells you whether to study more or slow down.')}</div>`}
+      ${misses.length ? `<div class="chips" style="margin-bottom:12px">${[...ERR_TYPES.map(([k, l]) => [k, l]), ['none', 'Not given']].filter(([k]) => errN[k]).map(([k, l]) => `<span class="chip">${t(l)} <b>${errN[k]}</b></span>`).join('')}</div>
+      <div class="scroll-x"><table class="cmp" style="min-width:680px"><thead><tr><th>${t('Question')}</th><th>${t('Idea')}</th><th>${t('When')}</th><th>${t('Why')}</th><th>${t('Next time I will')}</th><th>${t('Idea now')}</th></tr></thead><tbody>
+      ${misses.map((e) => { const idea = ideaOf(e.q); const s = idea ? rq.st[idea] : null; return `<tr><td style="font-weight:400">${esc(ql(e.q))}</td><td>${idea ? esc(ideaLabel(idea)) : '<span class="muted">—</span>'}</td><td>${fmtDate(e.ts)}</td><td>${e.et ? t(ERR_LABEL[errKey(e.et)] || e.et) : '<span class="muted">—</span>'}</td><td style="font-weight:400">${e.nt ? esc(e.nt) : '<span class="muted">—</span>'}</td><td>${ideaChip(s) || '<span class="muted">—</span>'}</td></tr>`; }).join('')}
+      </tbody></table></div>` : `<div class="empty"><b>${t('No misses yet')}</b>${t('After a miss you say what went wrong (concept, setup, arithmetic, misread or time) and write one line for next time. The pattern tells you whether to study more or slow down.')}</div>`}
     </section>
   </div>`;
   return {
     title: t('Review'), ctx: 'R', html, keepScroll: true,
     mount(root) {
-      root.querySelector('#main').addEventListener('click', (e) => {
+      const main = root.querySelector('#main');
+      main.addEventListener('change', (e) => { onBooksChange(e); });
+      main.addEventListener('click', (e) => {
+        if (onRepairClick(e, rq)) return;
+        const f1 = e.target.closest('[data-fix1]'); if (f1) { const s = rq.st[f1.dataset.fix1]; if (s) startFix([s], { back: '#review' }); return; }
         const a = e.target.closest('[data-act]'); const c = e.target.closest('[data-card]');
         if (c && card) { addEvent({ q: card.id, s: 'card', ok: +c.dataset.card }); cardState.show = false; render(); return; }
         if (!a) return;
         if (a.dataset.act === 'flip') { cardState.show = true; render(); }
-        if (a.dataset.act === 'rev') startRun({ kind: 'rev', title: t('Review'), items: rq.due.slice(0, 20).map((x) => ({ qid: x.qid })), feedback: 'now', back: '#review' });
       });
     },
   };

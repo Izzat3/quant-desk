@@ -6,7 +6,8 @@ import { $, $$, esc, icon, ls, initials, toast } from './util.js';
 import { hashPw } from './sha256.js';
 import { startTracking, setContext } from './track.js';
 import { initClaude } from './claude.js';
-import { reviewQueue, cardsDue } from './metrics.js';
+import { cardsDue } from './metrics.js';
+import { repairQueue } from './repair.js';
 import * as V from './views/index.js';
 import { openPalette, closePalette, paletteOpen } from './views/palette.js';
 
@@ -31,7 +32,7 @@ export const isAdmin = () => me()?.role === 'admin';
 /* ---------- routing ---------- */
 const ROUTES = {
   home: V.home, guide: V.guide, course: V.course, l: V.lesson, q: V.quiz, practice: V.practice, run: V.run,
-  og: V.og, review: V.review, dash: V.dash, me: V.meView, admin: V.admin,
+  og: V.og, review: V.review, bank: V.bank, dash: V.dash, me: V.meView, admin: V.admin,
 };
 function parseHash() {
   const h = (location.hash || '').slice(1);
@@ -76,7 +77,7 @@ function syncLabel() {
 }
 function counts() {
   if (!S.pid) return { review: 0 };
-  try { return { review: reviewQueue(S.pid).due.length + cardsDue(S.pid).length }; } catch (e) { return { review: 0 }; }
+  try { const q = repairQueue(S.pid); return { review: q.fix.length + q.due.length + cardsDue(S.pid).length }; } catch (e) { return { review: 0 }; }
 }
 function shell(inner, signedIn) {
   const lang = getLang();
@@ -85,7 +86,7 @@ function shell(inner, signedIn) {
     ['home', 'home', t('Today')], ['course', 'layers', t('Course')], ['practice', 'target', t('Practice')],
     ['review', 'repeat', t('Review')], ['dash', 'users', t('Group')],
   ];
-  const cur = app.route === 'l' || app.route === 'q' || app.route === 'guide' ? 'course' : (app.route === 'run' || app.route === 'og' ? 'practice' : app.route);
+  const cur = app.route === 'l' || app.route === 'q' || app.route === 'guide' ? 'course' : (app.route === 'run' || app.route === 'og' || app.route === 'bank' ? 'practice' : app.route);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   const c = signedIn ? counts() : { review: 0 };
   const badge = (k) => (k === 'review' && c.review ? `<span class="count">${c.review}</span>` : '');

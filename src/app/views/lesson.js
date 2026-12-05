@@ -1,4 +1,4 @@
-import { S, myState, patchState, addEvent } from '../store.js';
+import { S, myState, patchState, addEvent, patchEvent } from '../store.js';
 import { C, unitOf, nextLesson, prevLesson, lessonNum, sourceTitle, sourceShort, glyphHtml, videoUrl, videoSource } from '../course.js';
 import { udemyFor, setUdemyLink, isAdmin } from '../udemy.js';
 import { t, L } from '../i18n.js';
@@ -6,7 +6,9 @@ import { esc, icon, $, $$, pct, debounce, copyText, toast, shuffle, LETTERS } fr
 import { md, mdi, plain } from '../md.js';
 import { app, go } from '../main.js';
 import { onTick } from '../track.js';
-import { startRun, getRun, runnerView } from './runner.js';
+import { startRun, getRun, runnerView, reflectFields, mountReflect } from './runner.js';
+import { startFix } from './practice.js';
+import { ideaOf, ideaStates, ideaLabel, poolOf } from '../repair.js';
 import { claudeState, ask, errorText, langLine, toClaude, copyLabel, opensChat } from '../claude.js';
 import { PARTS, courseProgress, qState, solved, bookGroups, readShare } from '../progress.js';
 import { sidebarHtml, mountSidebar, refreshSidebar, studyClass, PART_LABEL, PART_SHORT, partCount, STEP_SHORT, STEP_TITLE, pageOf, stepsFor, stepperHtml } from './sidebar.js';
@@ -69,7 +71,7 @@ function qcHtml(qid, att) {
   const q = C.questions[qid]; if (!q) return '';
   const before = att ? (att.last ? t('You got this one right before.') : t('Wrong last time. Try it again.')) : t('Tap the answer you think is right.');
   return `<div class="qcheck" data-qc="${esc(qid)}">
-    <div class="qc-h"><span class="qc-ic">${icon('target')}</span><b>${t('Quick check')}</b><span class="qc-sub">${before}</span></div>
+    <div class="qc-h"><span class="qc-ic">${icon('target')}</span><b>${t('Quick check')}</b><span class="qc-sub">${before}</span><span class="chip course">${t('Course question')}</span></div>
     <div class="qtext">${md(L(q.q))}</div>
     <div class="choices">${(q.ch || []).map((c, i) => `<button type="button" class="ch" data-qcc="${i}"><span class="k">${LETTERS[i]}</span><span class="v">${mdi(L(c))}</span></button>`).join('')}</div>
     <div class="qc-ex" aria-live="polite"></div>
@@ -95,6 +97,8 @@ function bankHtml(lid, P) {
   const sol = items.filter((x) => solved(x.s)).length, wrong = count('no'), fresh = count('new');
   const n = items.length || 1;
   const vis = items.filter((x) => passes(f, x));
+  const fixSt = ideaStates(S.pid)[lid]?.phase === 'repair';
+  const offN = poolOf(lid).off.length;
   return `<div class="bank-top">
       <div class="bank-sum"><b>${t('{a} of {b} solved', { a: sol, b: items.length })}</b><span>${t('{w} to retry · {n} not tried', { w: wrong, n: fresh })}</span></div>
       <div class="stack-bar" aria-hidden="true"><i class="g" style="width:${(sol / n) * 100}%"></i><i class="r" style="width:${(wrong / n) * 100}%"></i></div>
@@ -107,7 +111,8 @@ function bankHtml(lid, P) {
     </div>
     <div class="btns">
       <button type="button" class="btn pri" data-act="prac-next" ${fresh ? '' : 'disabled'}>${icon('play')}${t('Next 5 not tried')}</button>
-      <button type="button" class="btn" data-act="prac-retry" ${wrong ? '' : 'disabled'}>${icon('repeat')}${t('Retry the wrong ones')}${wrong ? ` (${wrong})` : ''}</button>
+      ${fixSt ? `<button type="button" class="btn" data-act="prac-fix">${icon('repeat')}${t('Fix my mistakes: new questions')}</button>` : ''}
+      <a class="btn ghost" href="#bank-${lid}">${icon('layers')}${t('All questions, official first')}${offN ? ` (${offN} ${t('official')})` : ''}</a>
       <button type="button" class="btn" data-act="prac-timed">${icon('clock')}${t('Timed: 10 questions, 20 min')}</button>
     </div>`;
 }
@@ -516,9 +521,28 @@ export function lesson(lid) {
             if (i === q.a) { bt.classList.add('good'); bt.insertAdjacentHTML('beforeend', `<span class="nt">${icon('check')}${t('Correct answer')}</span>`); }
             else if (i === c) { bt.classList.add('bad'); bt.insertAdjacentHTML('beforeend', `<span class="nt">${icon('x')}${t('Your answer')}</span>`); }
           });
-          $('.qc-ex', box).innerHTML = `<div class="expl"><h3>${ok ? t('Correct') : t('Not quite')}</h3><div class="md">${md(L(q.ex))}</div>${ok ? '' : `<p class="note">${t('Saved to your error log. It comes back in 1, 3 and 7 days.')}</p>`}</div>`;
-          addEvent({ q: qid, c, ok: ok ? 1 : 0, s: 'prac' });
+          const ev = addEvent({ q: qid, c, ok: ok ? 1 : 0, s: 'prac' });
+          const ex = $('.qc-ex', box);
+          const solution = (res) => `<div class="expl"><h3>${ok ? t('Correct') : t('Not quite')}</h3>${res?.nt ? `<p class="mynext">${icon('flag')}<span><b>${t('Next time I will')}</b> ${esc(res.nt)}</span></p>` : ''}<div class="md">${md(L(q.ex))}</div>${ok ? '' : `<div class="plan fix">${icon('repeat')}<span>${t('Fix <b>{idea}</b> now with 3 new questions on it, official ones from your book first. Get 2 of 3 right and it comes back after 1, 3 and 7 days.', { idea: esc(ideaLabel(ideaOf(qid))) })}</span></div><div class="btns"><button type="button" class="btn pri sm" data-qcfix="${esc(qid)}">${icon('repeat')}${t('Fix it now')}</button><span class="note">${t('Or later from Review.')}</span></div>`}</div>`;
+          if (ok) ex.innerHTML = solution();
+          else {
+            // first say what went wrong and what to do next time, then the solution
+            const res = { c, ok: false, eid: ev?.i };
+            const idea = ideaOf(qid); const prev = idea ? ideaStates(S.pid)[idea]?.note || '' : '';
+            ex.innerHTML = `<div class="expl reflect"><h3>${t('Not quite. The right answer is {a}.', { a: LETTERS[q.a] })}</h3><p class="muted">${t('Before you see the solution, look back at your work and find where it went off.')}</p>${reflectFields(res, prev, { input: `nt-${qid}` })}<div class="btns"><button type="button" class="btn pri sm" data-qcref disabled>${t('Show the solution')}</button></div></div>`;
+            const rb = $('.reflect', ex); const go2 = $('[data-qcref]', ex);
+            const refl = mountReflect(rb, res, (r2) => { go2.disabled = !r2; });
+            const done = () => { if (!refl.ready()) return; res.nt = refl.value(); if (res.eid) patchEvent(res.eid, { et: res.et, nt: res.nt }); ex.innerHTML = solution(res); };
+            go2.addEventListener('click', done);
+            $('.ntin', rb)?.addEventListener('keydown', (ke) => { if (ke.key === 'Enter') { ke.preventDefault(); done(); } });
+          }
           evSig = sig(); refresh();
+          return;
+        }
+        const qf = e.target.closest('[data-qcfix]');
+        if (qf) {
+          const st = ideaStates(S.pid)[ideaOf(qf.dataset.qcfix)];
+          if (st && st.phase === 'repair') startFix([st], { lid, part: 'learn', back: `#l-${lid}` }); else toast(t('This idea is already fixed for today.'));
           return;
         }
         if (e.target.closest('[data-sheet="close"]')) { closeSheet(); return; }
@@ -562,7 +586,7 @@ export function lesson(lid) {
         if (act === 'sec-all') { openTo(nSec, false); return; }
         if (act === 'quiz') startRun({ kind: 'quiz', lid, part: 'check', title: `${t('Quiz')}: ${L(Ls.title)}`, items: (Ls.quiz || []).map((qid) => ({ qid })), feedback: 'now' });
         else if (act === 'prac-next') { const fresh = bankItems(lid, P).filter((x) => x.s === 'new').slice(0, 5); pracRun(fresh.map((x) => x.qid), { sub: `${sub} · ${t('not tried yet')}` }); }
-        else if (act === 'prac-retry') { const w = bankItems(lid, P).filter((x) => x.s === 'no').slice(0, 10); pracRun(w.map((x) => x.qid), { sub: `${sub} · ${t('retry')}` }); }
+        else if (act === 'prac-fix') { const st = ideaStates(S.pid)[lid]; if (st) startFix([st], { lid, part: 'prac', back: `#l-${lid}` }); }
         else if (act === 'prac-timed') {
           const all = bankItems(lid, P);
           const fresh = shuffle(all.filter((x) => x.s === 'new')); const old = shuffle(all.filter((x) => x.s !== 'new'));

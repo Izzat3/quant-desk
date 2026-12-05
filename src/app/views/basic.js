@@ -5,7 +5,8 @@ import { esc, icon, $, $$, hours, pct, dayKey, dayFromKey, mmss, toast } from '.
 import { md, mdi } from '../md.js';
 import { app, people, me, avatar, signIn, finishSignIn, go, render } from '../main.js';
 import { webSignIn, webResetPassword, freeProfiles, claimProfile, authEmail, webSignOut } from '../webhost.js';
-import { personMetrics, reviewQueue, cardsDue, lessonStats, studyByDay, streakDays, lastActive, firstTries, periodStart } from '../metrics.js';
+import { personMetrics, cardsDue, lessonStats, studyByDay, streakDays, lastActive, firstTries, periodStart } from '../metrics.js';
+import { repairQueue } from '../repair.js';
 import { lessonNum, unitOf, glyphHtml, videoUrl, videoSource } from '../course.js';
 import { PARTS, courseProgress, continueTarget, unitSetBest, masteryLevel, masteryShare, LEVELS } from '../progress.js';
 import { stackedColumns, legend, mountTips } from '../charts.js';
@@ -166,7 +167,7 @@ export function home() {
   const goalH = +(st.goalH || 7);
   const m = personMetrics(S.pid, 'week');
   const mAll = personMetrics(S.pid, 'all');
-  const rq = reviewQueue(S.pid);
+  const rq = repairQueue(S.pid);
   const cd = cardsDue(S.pid);
   const P = courseProgress();
   const ct = continueTarget(P);
@@ -245,7 +246,8 @@ export function home() {
   if (!st.guideSeen) up.push({ ic: 'map', href: '#guide', b: t('Read “How to study this course”'), s: t('10 minutes, once'), when: t('Today') });
   if (TL && v0 && !LP.parts.watch.done) up.push({ ic: 'video', v: true, href: videoUrl(v0), ext: true, b: t('Watch: {title}', { title: L(TL.title) }), s: `${t('Lesson {n}', { n: lessonNum(target) })} · ${videoSource(v0)} · ${t('opens in a new tab')}`, when: t('Today') });
   if (TL && LP.parts.prac.of && !LP.parts.prac.done) up.push({ ic: 'target', href: `#l-${target}`, part: 'prac', b: t('Finish practice for {n}', { n: lessonNum(target) }), s: `${t('{n} questions left', { n: LP.parts.prac.of - LP.parts.prac.n })}${LP.parts.prac.wrong ? ' · ' + t('{n} to fix', { n: LP.parts.prac.wrong }) : ''}`, when: t('Today') });
-  if (rq.due.length) up.push({ ic: 'repeat', href: '#review', b: t('{n} missed questions to review', { n: rq.due.length }), s: t('They come back on day 1, 3 and 7'), when: t('Today') });
+  if (rq.fix.length) up.push({ ic: 'repeat', href: '#review', b: rq.fix.length === 1 ? t('1 idea to fix') : t('{n} ideas to fix', { n: rq.fix.length }), s: t('3 new questions on each, official ones first'), when: t('Today') });
+  if (rq.due.length) up.push({ ic: 'clock', href: '#review', b: rq.due.length === 1 ? t('1 idea to review') : t('{n} ideas to review', { n: rq.due.length }), s: t('One new question each, topics mixed'), when: t('Today') });
   if (TL && LP.parts.book.of && !LP.parts.book.done) up.push({ ic: 'book', href: `#l-${target}`, part: 'book', b: t('Book questions for {n}', { n: lessonNum(target) }), s: t('{n} questions', { n: LP.parts.book.of - LP.parts.book.tried }), when: t('This week') });
   if (unit) { const best = unitSetBest(P.events, unit.id); up.push({ ic: 'timer', unitset: unit.id, b: t('Unit {u} timed set', { u: unit.id }), s: `${t('10 questions · 20 minutes')} · ${best ? t('best {a} of {b}', { a: best.ok, b: best.n }) : t('not tried yet')}`, when: t('This week') }); }
   if (cd.length) up.push({ ic: 'cards', href: '#review', b: t('Review {n} cards', { n: cd.length }), s: t('About 5 minutes'), when: t('Daily') });

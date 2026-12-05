@@ -55,13 +55,13 @@ const iso = (ts) => new Date(ts).toISOString();
 const T = (o, lg) => (o == null ? '' : typeof o === 'string' ? o : (o[lg] || o.en || ''));
 
 function answersCsv(pid) {
-  const rows = [['date_time', 'source', 'lesson', 'question_id', 'topic', 'difficulty', 'chosen', 'correct_answer', 'right', 'seconds', 'error_reason', 'run_id', 'unit_set']];
+  const rows = [['date_time', 'source', 'lesson', 'question_id', 'topic', 'difficulty', 'chosen', 'correct_answer', 'right', 'seconds', 'error_reason', 'next_time', 'run_id', 'unit_set']];
   for (const e of eventsOf(pid)) {
     if (!e.q) continue;
     const q = C.questions[e.q];
     const isCourse = !!q;
     rows.push([iso(e.ts), e.s || '', q?.lesson ? lessonNum(q.lesson) : '', e.q, q?.tag || e.tp || '', q?.d || e.d || '',
-      typeof e.c === 'number' ? LETTERS[e.c] : '', isCourse && typeof q.a === 'number' ? LETTERS[q.a] : '', e.ok ? 1 : 0, e.ms ? Math.round(e.ms / 1000) : '', e.et || '', e.run || '', e.ut ?? '']);
+      typeof e.c === 'number' ? LETTERS[e.c] : '', isCourse && typeof q.a === 'number' ? LETTERS[q.a] : '', e.ok ? 1 : 0, e.ms ? Math.round(e.ms / 1000) : '', e.et || '', e.nt || '', e.run || '', e.ut ?? '']);
   }
   return csv(rows);
 }

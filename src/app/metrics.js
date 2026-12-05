@@ -1,6 +1,7 @@
 import { S } from './store.js';
 import { C } from './course.js';
 import { dayKey, dayFromKey, startOfWeek, median, clamp } from './util.js';
+import { ideaStates, errKey } from './repair.js';
 
 const DAY = 864e5;
 export const RUSH_MS = 30000, STUCK_MS = 210000, TARGET_MS = 128000;
@@ -30,33 +31,6 @@ export function periodStart(period) {
   return 0;
 }
 
-// Per-question attempt history (for review queue and discipline)
-function history(events) {
-  const h = {};
-  for (const e of events) {
-    if (!e.q || e.s === 'ai' || e.s === 'card' || e.s === 'book' || e.s === 'video') continue;
-    (h[e.q] ||= []).push(e);
-  }
-  return h;
-}
-const STEPS = [1, 3, 7];
-export function reviewQueue(pid, now = Date.now()) {
-  const h = history(eventsOf(pid));
-  const due = [], later = [];
-  for (const [qid, at] of Object.entries(h)) {
-    let lastMiss = -1;
-    at.forEach((e, i) => { if (!e.ok) lastMiss = i; });
-    if (lastMiss < 0) continue;
-    const after = at.slice(lastMiss + 1).filter((e) => e.ok);
-    if (after.length >= STEPS.length) continue;
-    const base = after.length ? after[after.length - 1].ts : at[lastMiss].ts;
-    const dueAt = base + STEPS[after.length] * DAY - 3 * 36e5; // a little slack so "tomorrow morning" counts
-    const item = { qid, dueAt, stage: after.length, missTs: at[lastMiss].ts, et: at[lastMiss].et };
-    (dueAt <= now ? due : later).push(item);
-  }
-  due.sort((a, b) => a.dueAt - b.dueAt); later.sort((a, b) => a.dueAt - b.dueAt);
-  return { due, later };
-}
 export function cardsDue(pid, now = Date.now()) {
   const ev = eventsOf(pid).filter((e) => e.s === 'card');
   const last = {};
@@ -130,18 +104,15 @@ export function personMetrics(pid, period = 'all') {
   const timedAll = answers.filter((e) => e.ms > 0);
   const rushed = timedAll.filter((e) => e.ms < RUSH_MS && !e.ok).length;
   const stuck = timedAll.filter((e) => e.ms > STUCK_MS).length;
-  const errTypes = { concept: 0, careless: 0, timing: 0, misread: 0, none: 0 };
-  for (const e of answers) if (!e.ok) errTypes[e.et || 'none']++;
-  // review discipline: misses whose 7-day window has closed (or that were fixed), share fixed within 7 days
-  const h = history(all);
+  const errTypes = { concept: 0, setup: 0, arithmetic: 0, misread: 0, time: 0, none: 0 };
+  for (const e of answers) if (!e.ok) { const k = errKey(e.et) || 'none'; errTypes[k in errTypes ? k : 'none']++; }
+  // review discipline: each miss puts its idea into repair; share of those fixed (2 of 3 new questions right) within 7 days,
+  // counting the misses whose 7-day window has closed or that were fixed
   let eligible = 0, fixed = 0;
   const now = Date.now();
-  for (const at of Object.values(h)) {
-    at.forEach((e, i) => {
-      if (e.ok || e.ts < from) return;
-      const fixedIn = at.slice(i + 1).find((x) => x.ok && x.ts - e.ts <= 7 * DAY && x.ts - e.ts > 60000);
-      if (fixedIn) { eligible++; fixed++; } else if (now - e.ts > 7 * DAY) eligible++;
-    });
+  for (const st of Object.values(ideaStates(pid))) for (const ep of st.eps) {
+    if (ep.since < from) continue;
+    if (ep.fixedAt && ep.fixedAt - ep.since <= 7 * DAY) { eligible++; fixed++; } else if (now - ep.since > 7 * DAY) eligible++;
   }
   const discipline = eligible ? fixed / eligible : null;
   // time and consistency
