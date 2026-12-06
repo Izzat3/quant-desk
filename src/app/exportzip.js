@@ -1,12 +1,14 @@
 // "Download everything" (v3): one .zip with each person's progress (importable), activity as CSV,
 // Claude feedback, a summary to continue with any tutor or AI, and the whole course as Markdown.
 import { S, exportFor } from './store.js';
-import { C, lessonNum, unitOf, sourceShort, bookFor, videoUrl, videoSource } from './course.js';
+import { C, lessonNum, unitOf, sourceShort, bookFor, videoUrl, videoSource, BOOKS } from './course.js';
 import { t, getLang } from './i18n.js';
 import { LETTERS, dayKey } from './util.js';
 import { eventsOf, timeOf, ctxKind } from './metrics.js';
 import { courseProgress, masteryLevel, LEVELS } from './progress.js';
 import { activityDigest } from './feedback.js';
+import { ideaOf, ideaLabel, ideaStates, ERR_LABEL, errKey } from './repair.js';
+import { plain } from './plain.js';
 
 // ---- a small zip writer (deflate when the browser has CompressionStream, else stored)
 const CRC = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
@@ -52,23 +54,57 @@ const csvCell = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/
 const csv = (rows) => '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 const slug = (s) => String(s || '').normalize('NFKD').replace(/[^\w\s-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'x';
 const iso = (ts) => new Date(ts).toISOString();
+const local = (ts) => { const d = new Date(ts); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
 const T = (o, lg) => (o == null ? '' : typeof o === 'string' ? o : (o[lg] || o.en || ''));
 
+// every answer, one row each: the full question with all five choices as the student saw them, the letter and text chosen,
+// the right letter and text, right or wrong, and which try it was (the same question again, or a new question on the same idea)
 function answersCsv(pid) {
-  const rows = [['date_time', 'source', 'lesson', 'question_id', 'topic', 'difficulty', 'chosen', 'correct_answer', 'right', 'seconds', 'error_reason', 'next_time', 'run_id', 'unit_set', 'question', 'chosen_text', 'correct_text']];
+  const rows = [['date_time_local', 'where', 'lesson', 'idea', 'question_id', 'topic', 'difficulty', 'question', 'choice_A', 'choice_B', 'choice_C', 'choice_D', 'choice_E',
+    'answer_given', 'answer_given_text', 'right_answer', 'right_answer_text', 'right', 'try_on_this_question', 'try_on_this_idea', 'seconds', 'why_missed', 'next_time_i_will', 'run_id', 'question_source']];
+  const tryQ = {}, tryIdea = {};
   for (const e of eventsOf(pid)) {
     if (!e.q || e.s === 'card' || e.s === 'video') continue;
     const q = C.questions[e.q];
     const right = typeof e.a === 'number' ? e.a : (typeof q?.a === 'number' ? q.a : null);
     const x = e.qx || {};
-    const ch = x.ch || (q && !q.book ? (q.ch || []).map((c) => T(c, 'en')) : []);
+    const ch = (x.ch || (q && !q.book ? (q.ch || []).map((c) => T(c, 'en')) : [])).map(plain);
     // the question as saved with the answer (course text, or book + edition + number + ID), else from the current files
     const qtext = x.b ? [x.ed, x.ch != null ? `ch. ${x.ch}` : '', `#${x.n}`, x.id ? `ID ${x.id}` : '', x.pg ? `page ${x.pg}` : ''].filter(Boolean).join(' · ')
-      : x.t || (q?.book ? [T(C.sources[q.book]?.title, 'en'), `#${q.n}`, q.code ? `ID ${q.code}` : '', q.page ? `page ${q.page}` : ''].filter(Boolean).join(' · ') : q ? T(q.q, 'en') : '');
-    rows.push([iso(e.ts), e.s || '', q?.lesson ? lessonNum(q.lesson) : '', e.q, q?.tag || e.tp || '', q?.d || e.d || '',
-      typeof e.c === 'number' ? LETTERS[e.c] : '', right != null ? LETTERS[right] : '', e.ok ? 1 : 0, e.ms ? Math.round(e.ms / 1000) : '', e.et || '', e.nt || '', e.run || '', e.ut ?? '',
-      qtext, typeof e.c === 'number' ? ch[e.c] ?? '' : '', right != null ? ch[right] ?? '' : '']);
+      : x.t ? plain(x.t) : q?.book ? [T(C.sources[q.book]?.title, 'en'), `#${q.n}`, q.code ? `ID ${q.code}` : '', q.page ? `page ${q.page}` : ''].filter(Boolean).join(' · ') : q ? plain(T(q.q, 'en')) : '';
+    const idea = ideaOf(e.q);
+    tryQ[e.q] = (tryQ[e.q] || 0) + 1; if (idea) tryIdea[idea] = (tryIdea[idea] || 0) + 1;
+    rows.push([local(e.ts), SRC[e.s] || e.s || '', q?.lesson ? lessonNum(q.lesson) : '', idea ? ideaLabel(idea) : '', e.q, q?.tag ? T(C.topics?.[q.tag], 'en') || q.tag : e.tp || '', DIFF[q?.d || e.d] || '',
+      qtext, ...[0, 1, 2, 3, 4].map((k) => ch[k] ?? ''),
+      typeof e.c === 'number' ? LETTERS[e.c] : '', typeof e.c === 'number' ? ch[e.c] ?? '' : '', right != null ? LETTERS[right] : '', right != null ? ch[right] ?? '' : '',
+      e.ok ? 'yes' : 'no', tryQ[e.q], idea ? tryIdea[idea] : '', e.ms ? Math.round(e.ms / 1000) : '', e.et ? ERR_LABEL[errKey(e.et)] || e.et : '', e.nt || '', e.run || '',
+      e.qx ? 'saved with the answer' : 'current course files']);
   }
+  return csv(rows);
+}
+const DIFF = { e: 'easy', m: 'medium', h: 'hard' };
+const SRC = { quiz: 'Lesson quiz', prac: 'Practice', timed: 'Timed set', set: 'Weekly group set', rev: 'Spaced review', fix: 'Mistake repair', ai: 'Claude drill', og: 'Official book set', book: 'Marked in the book' };
+// wrong answers only, written to be read: the question, both answers with their text, why it was missed, and where that idea stands today
+function mistakesCsv(pid) {
+  const rows = [['date_time_local', 'lesson', 'topic', 'where', 'question', 'answer_given', 'right_answer', 'why_missed', 'next_time_i_will', 'seconds', 'same_question_right_later', 'idea', 'idea_today']];
+  const evs = eventsOf(pid).filter((e) => e.q && e.s !== 'card' && e.s !== 'video');
+  const states = ideaStates(pid);
+  const day = (ts) => new Date(ts).toISOString().slice(0, 10);
+  evs.forEach((e, i) => {
+    if (e.ok) return;
+    const q = C.questions[e.q];
+    const right = typeof e.a === 'number' ? e.a : (typeof q?.a === 'number' ? q.a : null);
+    const x = e.qx || {};
+    const ch = (x.ch || (q && !q.book ? (q.ch || []).map((c) => T(c, 'en')) : [])).map(plain);
+    const qtext = x.b ? [x.ed, `#${x.n}`, x.id ? `ID ${x.id}` : ''].filter(Boolean).join(' · ')
+      : x.t ? plain(x.t) : q?.book ? [T(C.sources[q.book]?.title, 'en'), `#${q.n}`].join(' · ') : q ? plain(T(q.q, 'en')) : '';
+    const ans = (k) => (typeof k === 'number' ? `${LETTERS[k]}${ch[k] != null ? ` (${ch[k]})` : ''}` : '');
+    const later = evs.slice(i + 1).some((y) => y.q === e.q && y.ok);
+    const idea = ideaOf(e.q); const st = idea ? states[idea] : null;
+    const today = !st ? '' : st.phase === 'repair' ? 'still fixing' : st.phase === 'spaced' ? `fixed, next check ${day(st.dueAt)}` : st.phase === 'clear' ? 'fixed, passed the 1, 3 and 7 day checks' : '';
+    rows.push([local(e.ts), q?.lesson ? lessonNum(q.lesson) : '', q?.tag ? T(C.topics?.[q.tag], 'en') || q.tag : e.tp || '', SRC[e.s] || e.s || '', qtext, ans(e.c), ans(right),
+      e.et ? ERR_LABEL[errKey(e.et)] || e.et : '', e.nt || '', e.ms ? Math.round(e.ms / 1000) : '', later ? 'yes' : 'no', idea ? ideaLabel(idea) : '', today]);
+  });
   return csv(rows);
 }
 function timeCsv(pid) {
@@ -111,7 +147,7 @@ function lessonMd(lid, lg) {
   const qs = (ids, h) => { if (!ids?.length) return; out.push(`## ${h}`, ''); ids.forEach((id, i) => { const q = C.questions[id]; if (!q) return; out.push(`**${i + 1}.** ${T(q.q, lg)}`, '', ...(q.ch || []).map((c, j) => `- (${LETTERS[j]}) ${T(c, lg)}`), ''); }); out.push(`### Answers`, ''); ids.forEach((id, i) => { const q = C.questions[id]; if (!q) return; out.push(`**${i + 1}. ${LETTERS[q.a]}.** ${T(q.ex, lg)}`, ''); }); };
   qs(Ls.quiz, 'Check quiz'); qs(Ls.prac, 'Practice questions');
   if ((Ls.cards || []).length) { out.push('## Formula cards', ''); for (const c of Ls.cards) out.push(`- **${T(c.f, lg)}** ${T(c.b, lg)}`); out.push(''); }
-  const bk = bookFor(lid); if (bk.length) { out.push('## Book questions (solve in the book)', ''); for (const g of bk) out.push(`- ${sourceShort(g.src)}${g.ch ? ` ch. ${g.ch}` : ''}: ${g.n.join(', ')}`); out.push(''); }
+  const bk = BOOKS ? bookFor(lid) : []; if (bk.length) { out.push('## Book questions (solve in the book)', ''); for (const g of bk) out.push(`- ${sourceShort(g.src)}${g.ch ? ` ch. ${g.ch}` : ''}: ${g.n.join(', ')}`); out.push(''); }
   if (Ls.next) out.push('## Read next', '', T(Ls.next, lg), '');
   return out.join('\n');
 }
@@ -126,7 +162,7 @@ function courseFiles() {
     for (const g of bookFor(id)) brows.push([lessonNum(id), sourceShort(g.src), g.ch || '', g.n.join(' ')]);
     for (const lg of ['en', 'uz', 'ru']) files.push({ name: `course/lessons-${lg}/${lessonNum(id)}-${slug(Ls.title.en)}.md`, data: lessonMd(id, lg) });
   }
-  files.push({ name: 'course/videos.csv', data: csv(vrows) }, { name: 'course/book-questions.csv', data: csv(brows) });
+  files.push({ name: 'course/videos.csv', data: csv(vrows) }, ...(BOOKS ? [{ name: 'course/book-questions.csv', data: csv(brows) }] : []));
   return files;
 }
 const README = (who) => `QUANT DESK EXPORT
@@ -135,14 +171,14 @@ People in this file: ${who}
 
 WHAT IS INSIDE
 people/<name>/progress.json     Your full progress. Import it in Quant Desk (My analysis, "Import a progress file") to continue in another copy.
-people/<name>/answers.csv       Every answer: date, lesson, question id and the question itself, topic, difficulty, your choice, the correct answer, time, error reason.
+people/<name>/answers.csv       Every answer, right and wrong, one row each: the full question and its five choices, the answer given (letter and text), the right answer (letter and text), right or wrong, which try it was on that question and on that idea, time, why it was missed, the "next time I will" line. Sort by date to follow each retry.
+people/<name>/mistakes.csv      Only the wrong answers, easy to read: the question, the answer given, the right answer, why it was missed, the "next time I will" line, and whether that idea is fixed today.
 people/<name>/study-time.csv    Minutes per day and per page (lessons, quizzes, practice, review).
 people/<name>/lessons.csv       Each lesson: level, video, reading time, quiz scores, practice, book questions, cards.
 people/<name>/claude-feedback.md  Every Claude coach report and feedback.
 people/<name>/summary.md        Your whole record in one text. Paste it into any AI chat or give it to a tutor to continue.
-course/lessons-en|uz|ru/        All 25 lessons as Markdown: notes, worked examples, quiz and practice questions with answers, cards, book question numbers.
+course/lessons-en|uz|ru/        All 25 lessons as Markdown: notes, worked examples, quiz and practice questions with answers, cards.
 course/videos.csv               The free video for each lesson with its link.
-course/book-questions.csv       Official Guide and All the Quant question numbers per lesson (the question text stays in your books).
 course/content.json             The complete course data the app runs on.
 
 Open .csv files in Excel, Google Sheets or Numbers. Open .md files in any text editor.
@@ -155,6 +191,7 @@ export async function buildExport(pids) {
     files.push(
       { name: `people/${nm}/progress.json`, data: JSON.stringify(exportFor(pid)) },
       { name: `people/${nm}/answers.csv`, data: answersCsv(pid) },
+      { name: `people/${nm}/mistakes.csv`, data: mistakesCsv(pid) },
       { name: `people/${nm}/study-time.csv`, data: timeCsv(pid) },
       { name: `people/${nm}/lessons.csv`, data: lessonsCsv(pid) },
       { name: `people/${nm}/claude-feedback.md`, data: feedbackMd(pid) },

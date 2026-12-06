@@ -5,6 +5,7 @@ import { hashPw } from '../sha256.js';
 import { people, me, avatar, isAdmin, render, go } from '../main.js';
 import { personMetrics } from '../metrics.js';
 import { linkEmail, unlinkEmail, changeUsername, usernameOf } from '../webhost.js';
+import { saveExport } from '../exportzip.js';
 
 let open = null; // {pid, kind}
 export const unameError = (why) => (why === 'format' ? t('Use 2 to 24 small letters or digits. Dots, dashes and underscores are fine too.') : why === 'taken' ? t('Someone already has that username. Try another.') : t('That did not work. Check the connection and try again.'));
@@ -26,7 +27,7 @@ export function admin() {
       ${isOpen && open.kind === 'remove' ? `<div class="confirm">${t('Remove {name} from the group? Their progress stays stored and comes back if you add them again.', { name: esc(p.name) })}<button class="btn sm danger" data-doremove="${esc(p.id)}">${t('Remove')}</button><button class="btn sm ghost" data-cancel>${t('Cancel')}</button></div>` : ''}
       ${isOpen && open.kind === 'unlink' ? `<div class="confirm" style="background:var(--warn-soft)">${S.web ? t('Unlink {name} from {e}? The username {u} stops working until you link an email again.', { name: esc(p.name), e: esc(p.email || ''), u: esc(p.id) }) : t('Unlink {name} from their Claude account? Next sign-in links it again.', { name: esc(p.name) })}<button class="btn sm" data-dounlink="${esc(p.id)}">${t('Unlink')}</button><button class="btn sm ghost" data-cancel>${t('Cancel')}</button></div>` : ''}
       </div>
-      <div class="acts"><a class="btn sm" href="#answers-${esc(p.id)}">${icon('list')}${t('Answers')}</a>${S.web ? `<button class="btn sm" data-open="uname" data-pid="${esc(p.id)}">${t('Username')}</button>` : `<button class="btn sm" data-open="pw" data-pid="${esc(p.id)}">${icon('key')}${t('Password')}</button>`}${(S.web ? p.email : S.mode === 'hub' && p.linked) ? `<button class="btn sm" data-open="unlink" data-pid="${esc(p.id)}">${t('Unlink')}</button>` : ''}<button class="btn sm" data-open="reset" data-pid="${esc(p.id)}">${t('Reset progress')}</button>${p.id !== S.pid ? `<button class="btn sm danger" data-open="remove" data-pid="${esc(p.id)}">${icon('trash')}</button>` : ''}</div>
+      <div class="acts"><a class="btn sm" href="#answers-${esc(p.id)}">${icon('list')}${t('Answers')}</a><button class="btn sm" data-dl="${esc(p.id)}" title="${t('Download this student’s data: every answer, every mistake with the question and the right answer, study time and progress')}">${icon('download')}${t('Download')}</button>${S.web ? `<button class="btn sm" data-open="uname" data-pid="${esc(p.id)}">${t('Username')}</button>` : `<button class="btn sm" data-open="pw" data-pid="${esc(p.id)}">${icon('key')}${t('Password')}</button>`}${(S.web ? p.email : S.mode === 'hub' && p.linked) ? `<button class="btn sm" data-open="unlink" data-pid="${esc(p.id)}">${t('Unlink')}</button>` : ''}<button class="btn sm" data-open="reset" data-pid="${esc(p.id)}">${t('Reset progress')}</button>${p.id !== S.pid ? `<button class="btn sm danger" data-open="remove" data-pid="${esc(p.id)}">${icon('trash')}</button>` : ''}</div>
     </div>`;
   }).join('');
   const html = `<div class="page narrow">
@@ -49,7 +50,9 @@ export function admin() {
     title: t('Admin panel'), ctx: 'A', html, keepScroll: true,
     mount(root) {
       const main = root.querySelector('#main');
-      main.addEventListener('click', (e) => {
+      main.addEventListener('click', async (e) => {
+        const dl = e.target.closest('[data-dl]');
+        if (dl) { dl.disabled = true; toast(t('Preparing the file…')); try { const r = await saveExport([dl.dataset.dl], S.profiles[dl.dataset.dl]?.name || dl.dataset.dl); toast(r.msg); } catch (err) { toast(t('Something went wrong while making the file. Try again.')); } dl.disabled = false; return; }
         const o = e.target.closest('[data-open]'); if (o) { open = { pid: o.dataset.pid, kind: o.dataset.open }; render(); setTimeout(() => { const f = $(`#np-${o.dataset.pid}`) || $(`#nu-${o.dataset.pid}`); f?.focus(); f?.select?.(); }, 30); return; }
         if (e.target.closest('[data-cancel]')) { open = null; render(); return; }
         const c = e.target.closest('[data-color]'); if (c) { newColor = +c.dataset.color; $$('[data-color]', root).forEach((b) => b.classList.toggle('on', b === c)); return; }
